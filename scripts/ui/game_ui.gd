@@ -460,12 +460,15 @@ func _build_hud() -> void:
 	_hud_banner_panel.add_child(bhb)
 
 	_hud_banner_thumb_wrap = PanelContainer.new()
-	_hud_banner_thumb_wrap.add_theme_stylebox_override("panel", _make_style(Color.WHITE, 8, Color(0.80, 0.93, 0.91), 1, 4, 3, false))
+	_hud_banner_thumb_wrap.add_theme_stylebox_override("panel", _make_style(Color.TRANSPARENT, 8, Color(0.80, 0.93, 0.91), 1, 2, 2, false))
 	_hud_banner_thumb_wrap.visible = false
 	_hud_banner_thumb = TextureRect.new()
-	_hud_banner_thumb.custom_minimum_size = Vector2(48, 32)
+	_hud_banner_thumb.custom_minimum_size = Vector2(50, 34)
 	_hud_banner_thumb.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_hud_banner_thumb.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	var mul_mat := CanvasItemMaterial.new()
+	mul_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_MUL
+	_hud_banner_thumb.material = mul_mat
 	_hud_banner_thumb_wrap.add_child(_hud_banner_thumb)
 	bhb.add_child(_hud_banner_thumb_wrap)
 
@@ -623,9 +626,12 @@ func _build_modal() -> void:
 	vb.add_child(tag_center)
 
 	_modal_image = TextureRect.new()
-	_modal_image.custom_minimum_size = Vector2(320, 125)
+	_modal_image.custom_minimum_size = Vector2(320, 145)
 	_modal_image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_modal_image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	var modal_mul := CanvasItemMaterial.new()
+	modal_mul.blend_mode = CanvasItemMaterial.BLEND_MODE_MUL
+	_modal_image.material = modal_mul
 	_modal_image.visible = false
 	vb.add_child(_modal_image)
 
@@ -736,6 +742,45 @@ func show_hud() -> void:
 	_hud_root.visible = true
 
 
+func _load_tight_illustration(path: String) -> Texture2D:
+	if path.is_empty() or not ResourceLoader.exists(path):
+		return null
+	var tex: Texture2D = load(path)
+	if tex == null:
+		return null
+	var img: Image = tex.get_image()
+	if img != null and not img.is_empty():
+		if img.is_compressed():
+			img.decompress()
+		var w := img.get_width()
+		var h := img.get_height()
+		var min_x := w
+		var min_y := h
+		var max_x := 0
+		var max_y := 0
+		var found := false
+		for y in range(0, h, 2):
+			for x in range(0, w, 2):
+				var c := img.get_pixel(x, y)
+				if c.r < 0.94 or c.g < 0.94 or c.b < 0.94:
+					found = true
+					if x < min_x: min_x = x
+					if y < min_y: min_y = y
+					if x > max_x: max_x = x
+					if y > max_y: max_y = y
+		if found and max_x > min_x and max_y > min_y:
+			var pad := 16
+			min_x = maxi(0, min_x - pad)
+			min_y = maxi(0, min_y - pad)
+			max_x = mini(w, max_x + pad)
+			max_y = mini(h, max_y + pad)
+			var atlas := AtlasTexture.new()
+			atlas.atlas = tex
+			atlas.region = Rect2(min_x, min_y, max_x - min_x, max_y - min_y)
+			return atlas
+	return tex
+
+
 func _format_banner_bbcode(raw: String, color_lead_teal: bool = true) -> String:
 	var escaped := raw.replace("[", "[lb]")
 	# Convert inline **bold** markdown to BBCode [b]...[/b] with darker navy color for emphasis
@@ -789,7 +834,7 @@ func update_hud(
 	if thumb_path != _current_banner_thumb_path:
 		_current_banner_thumb_path = thumb_path
 		if not thumb_path.is_empty() and ResourceLoader.exists(thumb_path):
-			_hud_banner_thumb.texture = load(thumb_path)
+			_hud_banner_thumb.texture = _load_tight_illustration(thumb_path)
 			_hud_banner_thumb_wrap.visible = true
 		else:
 			_hud_banner_thumb_wrap.visible = false
@@ -819,7 +864,7 @@ func show_modal(
 	_modal_secondary_btn.visible = not secondary_text.is_empty()
 
 	if not image_path.is_empty() and ResourceLoader.exists(image_path):
-		_modal_image.texture = load(image_path)
+		_modal_image.texture = _load_tight_illustration(image_path)
 		_modal_image.visible = true
 	else:
 		_modal_image.visible = false
