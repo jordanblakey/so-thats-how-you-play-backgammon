@@ -127,10 +127,10 @@ func _setup_environment_and_lights() -> void:
 	key.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	key.directional_shadow_max_distance = 31.0
 	key.directional_shadow_fade_start = 1.0
-	key.shadow_bias = 0.045
-	key.shadow_normal_bias = 0.14
-	key.shadow_opacity = 0.42
-	key.shadow_blur = 2.4
+	key.shadow_bias = 0.022
+	key.shadow_normal_bias = 0.07
+	key.shadow_opacity = 0.45
+	key.shadow_blur = 3.0
 	key.position = Vector3(7.0, 16.0, 9.5)
 	key.look_at_from_position(key.position, Vector3.ZERO, Vector3.UP)
 	add_child(key)
@@ -470,7 +470,7 @@ func _create_checker_node(outer_color: Color, inner_color: Color) -> Node3D:
 	cap_mat.clearcoat_roughness = 0.48
 	cap.material_override = cap_mat
 	cap.position.y = CHECKER_THICKNESS * 0.5 - 0.028
-	cap.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	cap.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	g.add_child(cap)
 
 	return g
