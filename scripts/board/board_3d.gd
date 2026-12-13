@@ -374,7 +374,7 @@ func _build_board_geometry() -> void:
 		ct.mesh = chev_mesh
 		ct.material_override = chev_mat
 		ct.position = Vector3(cx, 0.062, -0.42)
-		ct.rotation.y = -PI * 0.5
+		ct.rotation.y = - PI * 0.5
 		ct.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_board_group.add_child(ct)
 
@@ -672,7 +672,7 @@ func _build_movement_path() -> void:
 		var mid := (p0 + p1) * 0.5
 		var seg_len := p0.distance_to(p1) + 0.04
 		var b := _add_box(_movement_path_group, Vector3(seg_len, 0.02, 0.12), mid, mat, false)
-		b.rotation.y = -atan2(p1.z - p0.z, p1.x - p0.x)
+		b.rotation.y = - atan2(p1.z - p0.z, p1.x - p0.x)
 
 	# Arrowheads along the path
 	var chev_mesh := _create_triangle_mesh(0.22, 0.42, 0.025)
@@ -681,7 +681,7 @@ func _build_movement_path() -> void:
 		at.mesh = chev_mesh
 		at.material_override = mat
 		at.position = Vector3(ax, y, z_top)
-		at.rotation.y = -PI * 0.5
+		at.rotation.y = - PI * 0.5
 		at.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_movement_path_group.add_child(at)
 
@@ -792,7 +792,7 @@ func _place_checker(node: Node3D, slot: Dictionary, animate: bool, delay: float)
 		"end": target_pos,
 		"start_rot": node.rotation,
 		"end_rot": target_rot,
-		"elapsed": -delay,
+		"elapsed": - delay,
 		"duration": clampf(0.24 + dist * 0.02, 0.26, 0.44),
 		"arc_height": clampf(0.9 + dist * 0.14, 1.0, 2.5),
 	})
@@ -824,6 +824,38 @@ func set_dice_values(d1: int, d2: int, animate: bool = true) -> void:
 			}
 
 
+func _get_point_checker_count(pt: int) -> int:
+	if _current_board.is_empty():
+		return 0
+	if pt == BackgammonRules.PLAYER_BAR:
+		return int(_current_board.get("bar_player", 0))
+	if pt >= 1 and pt <= 24:
+		return abs(int(_current_board["points"][pt]))
+	return 0
+
+
+func _get_top_checker_pos(pt: int) -> Vector3:
+	var count := _get_point_checker_count(pt)
+	var idx := maxi(0, count - 1)
+	if pt == BackgammonRules.PLAYER_BAR:
+		var slot := _get_bar_slot(BackgammonRules.PLAYER_HUMAN, idx)
+		return (slot["pos"] as Vector3) + Vector3(0.0, 0.02, 0.0)
+	var slot := _get_checker_slot(pt, idx)
+	return (slot["pos"] as Vector3) + Vector3(0.0, 0.02, 0.0)
+
+
+func _get_dest_ring_pos(pt: int, is_bearoff: bool = false) -> Vector3:
+	if is_bearoff or pt == BackgammonRules.PLAYER_OFF:
+		return Vector3(TRAY_X, 0.5, PLAY_HALF_Z * 0.5)
+	var count := 0
+	if not _current_board.is_empty() and pt >= 1 and pt <= 24:
+		var v := int(_current_board["points"][pt])
+		if v > 0:
+			count = v
+	var slot := _get_checker_slot(pt, count)
+	return (slot["pos"] as Vector3) + Vector3(0.0, 0.02, 0.0)
+
+
 func update_highlights(selected_point: int, legal_moves: Array, hint_move: Dictionary = {}) -> void:
 	_selected_point = selected_point
 	_movable_sources.clear()
@@ -832,18 +864,17 @@ func update_highlights(selected_point: int, legal_moves: Array, hint_move: Dicti
 
 	for pt in _source_highlights.keys():
 		var sr: MeshInstance3D = _source_highlights[pt]
-		sr.visible = _show_assist and _movable_sources.has(pt) and pt != selected_point
+		var should_show: bool = _show_assist and _movable_sources.has(pt) and int(pt) != selected_point
+		sr.visible = should_show
+		if should_show:
+			sr.position = _get_top_checker_pos(pt)
 
 	for pt in _dest_highlights.keys():
 		_dest_highlights[pt].visible = false
 	_bearoff_highlight.visible = false
 
 	if selected_point >= 0:
-		if selected_point == BackgammonRules.PLAYER_BAR:
-			_selected_ring.position = Vector3(0.0, 0.27, 0.85)
-		else:
-			var top := is_top_point(selected_point)
-			_selected_ring.position = Vector3(get_point_x(selected_point), 0.125, (-PLAY_HALF_Z + 0.58) if top else (PLAY_HALF_Z - 0.58))
+		_selected_ring.position = _get_top_checker_pos(selected_point)
 		_selected_ring.visible = true
 
 		for m in legal_moves:
@@ -854,6 +885,7 @@ func update_highlights(selected_point: int, legal_moves: Array, hint_move: Dicti
 			else:
 				var to_pt := int(m["to"])
 				if _dest_highlights.has(to_pt):
+					_dest_highlights[to_pt].position = _get_dest_ring_pos(to_pt, false)
 					_dest_highlights[to_pt].visible = true
 	else:
 		_selected_ring.visible = false
@@ -867,10 +899,7 @@ func update_highlights(selected_point: int, legal_moves: Array, hint_move: Dicti
 func _point_anchor_pos(pt: int, is_bearoff: bool = false) -> Vector3:
 	if is_bearoff or pt == BackgammonRules.PLAYER_OFF:
 		return Vector3(TRAY_X, 0.5, PLAY_HALF_Z * 0.5)
-	if pt == BackgammonRules.PLAYER_BAR:
-		return Vector3(0.0, 0.45, 0.85)
-	var top := is_top_point(pt)
-	return Vector3(get_point_x(pt), 0.22, (-PLAY_HALF_Z + 0.85) if top else (PLAY_HALF_Z - 0.85))
+	return _get_top_checker_pos(pt)
 
 
 func _show_hint_arc(move: Dictionary) -> void:
@@ -878,8 +907,8 @@ func _show_hint_arc(move: Dictionary) -> void:
 	var from_pt := int(move["from"])
 	var to_pt := int(move["to"])
 	var bearoff := bool(move["is_bear_off"])
-	_hint_start = _point_anchor_pos(from_pt, false)
-	_hint_end = _point_anchor_pos(to_pt, bearoff)
+	_hint_start = _get_top_checker_pos(from_pt)
+	_hint_end = _get_dest_ring_pos(to_pt, bearoff)
 	_hint_control = (_hint_start + _hint_end) * 0.5 + Vector3(0.0, 2.4, 0.0)
 
 	_hint_rings[0].position = _hint_start
