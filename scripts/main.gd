@@ -136,6 +136,7 @@ func return_to_title() -> void:
 	board_3d.set_movement_path_visible(false)
 	board_3d.set_dice_roll_ready(false)
 	board_3d.update_highlights(-999, [])
+	ui.hide_turn_toast()
 	ui.hide_modal()
 	ui.show_title(save_data, active_match, match_history)
 
@@ -146,6 +147,7 @@ func start_tutorial() -> void:
 	screen = "playing"
 	tutorial_index = 0
 	board_3d.set_title_mode(false)
+	ui.hide_turn_toast()
 	ui.show_hud()
 	_load_tutorial_lesson(0)
 
@@ -220,10 +222,12 @@ func start_campaign(match_num: int) -> void:
 	board_3d.sync_board(board, false)
 	board_3d.set_dice_roll_ready(true)
 	banner_text = "Your turn — click Roll Dice (or Space) to start!"
+	ui.hide_turn_toast()
 	ui.hide_modal()
 	ui.show_hud()
 	_persist_active_match()
 	_refresh_all()
+	ui.show_turn_toast("YOUR TURN", "Your Turn", "Click Roll Dice to begin the match", "info", 1250)
 
 
 func continue_campaign() -> void:
@@ -261,12 +265,15 @@ func continue_campaign() -> void:
 		legal_moves = BackgammonRules.get_legal_first_moves(board, turn, remaining_dice)
 		banner_text = "Welcome back! Finish your remaining moves."
 		board_3d.set_dice_roll_ready(false)
+		ui.show_turn_toast("MATCH RESUMED", String(MATCH_NAMES[campaign_match]["label"]), "Turn %d · Your move" % turn_count, "info", 1350)
 	elif turn == BackgammonRules.PLAYER_HUMAN:
 		phase = "await_roll"
 		legal_moves = []
 		banner_text = "Welcome back! Click Roll Dice to take your turn."
 		board_3d.set_dice_roll_ready(true)
+		ui.show_turn_toast("MATCH RESUMED", String(MATCH_NAMES[campaign_match]["label"]), "Turn %d · Your turn to roll" % turn_count, "info", 1350)
 	else:
+		ui.show_turn_toast("MATCH RESUMED", String(MATCH_NAMES[campaign_match]["label"]), "Navy is taking its turn...", "info", 1200)
 		_start_ai_turn()
 	_refresh_all()
 
@@ -293,17 +300,33 @@ func trigger_player_roll() -> void:
 	_schedule(0.62, func():
 		legal_moves = BackgammonRules.get_legal_first_moves(board, turn, remaining_dice)
 		if legal_moves.is_empty():
+			var from_bar := int(board["bar_player"]) > 0
 			banner_text = "No legal moves with [%d, %d] — passing turn to Navy." % [dice[0], dice[1]]
+			ui.show_turn_toast(
+				"TURN SKIPPED",
+				"Bar Re-Entry Blocked" if from_bar else "No Legal Moves",
+				("Navy blocks your roll (%d & %d) — Turn passes to Navy" if from_bar else "No open points match %d & %d — Turn passes to Navy") % [dice[0], dice[1]],
+				"skip",
+				2000
+			)
 			phase = "rolling"
 			_refresh_all()
 			_schedule(1.1, _start_ai_turn)
 			return
 		phase = "await_move"
+		if dice[0] == dice[1]:
+			ui.show_turn_toast(
+				"DOUBLES!",
+				"Double %ds — 4 Moves!" % dice[0],
+				"You rolled matching %ds and get 4 moves this turn" % dice[0],
+				"doubles",
+				1700
+			)
 		if int(board["bar_player"]) > 0:
 			selected_point = BackgammonRules.PLAYER_BAR
-			banner_text = "You have a checker on the Bar — click a blue highlighted point in top-right to re-enter."
+			banner_text = "You have a checker on the **Bar** — click a **blue highlighted point** in top-right to re-enter."
 		else:
-			banner_text = "Select a Coral checker, then click a highlighted point."
+			banner_text = "Select a **Coral checker**, then click a **highlighted point**."
 		_persist_active_match()
 		_refresh_all()
 	)
@@ -369,6 +392,13 @@ func _execute_player_move(move: Dictionary) -> void:
 		audio.play_sfx("bearoff")
 	elif bool(move["is_hit"]):
 		audio.play_sfx("hit")
+		ui.show_turn_toast(
+			"CHECKER HIT",
+			"Sent to the Bar!",
+			"Navy hit your lone checker — re-enter from the top-right on your turn",
+			"bar",
+			1800
+		)
 	else:
 		audio.play_sfx("move")
 
@@ -388,6 +418,13 @@ func _execute_player_move(move: Dictionary) -> void:
 		legal_moves = BackgammonRules.get_legal_first_moves(board, turn, remaining_dice)
 		if legal_moves.is_empty():
 			banner_text = "No remaining legal moves — passing turn to Navy."
+			ui.show_turn_toast(
+				"TURN ENDED",
+				"No More Legal Moves",
+				"Remaining roll is blocked — Turn passes to Navy",
+				"skip",
+				1900
+			)
 			_refresh_all()
 			_schedule(1.0, _start_ai_turn)
 			return
@@ -454,8 +491,25 @@ func _start_ai_turn() -> void:
 
 	if _ai_queue.is_empty():
 		banner_text = "Navy rolled %d and %d — blocked! Your turn." % [dice[0], dice[1]]
+		ui.show_turn_toast(
+			"TURN SKIPPED",
+			"Navy Has No Legal Moves",
+			"Navy's roll (%d & %d) is blocked — Your Turn!" % [dice[0], dice[1]],
+			"skip",
+			2100
+		)
 		_schedule(1.1, _begin_player_turn)
 	else:
+		if dice[0] == dice[1]:
+			ui.show_turn_toast(
+				"AI DOUBLES",
+				"Navy Rolled Double %ds!" % dice[0],
+				"Navy gets 4 moves of %d this turn" % dice[0],
+				"doubles",
+				1500
+			)
+		else:
+			ui.show_turn_toast("OPPONENT TURN", "Opponent Turn", "Navy is rolling the dice...", "info", 1150)
 		_ai_timer = 0.85
 
 
@@ -471,6 +525,13 @@ func _execute_ai_move(move: Dictionary) -> void:
 		audio.play_sfx("bearoff")
 	elif bool(move["is_hit"]):
 		audio.play_sfx("hit")
+		ui.show_turn_toast(
+			"CHECKER HIT",
+			"Sent to the Bar!",
+			"Navy hit your lone checker — re-enter from the top-right on your turn",
+			"bar",
+			1800
+		)
 	else:
 		audio.play_sfx("move")
 
@@ -494,7 +555,17 @@ func _begin_player_turn() -> void:
 	selected_point = -999
 	undo_stack.clear()
 	board_3d.set_dice_roll_ready(true)
-	banner_text = "Your turn — click Roll Dice (or Space)."
+	banner_text = "Your turn — click **Roll Dice** (or **Space**)."
+	if int(board["bar_player"]) > 0:
+		ui.show_turn_toast(
+			"YOUR TURN · BAR",
+			"Your Turn — Re-Enter from Bar",
+			"Roll to enter an open top-right point before moving other checkers",
+			"bar",
+			1800
+		)
+	else:
+		ui.show_turn_toast("YOUR TURN", "Your Turn", "Roll the dice to make your move", "info", 1200)
 	_persist_active_match()
 	_refresh_all()
 
@@ -628,6 +699,7 @@ func _clear_match_history() -> void:
 	audio.play_sfx("click")
 	match_history.clear()
 	SaveManager.persist_history(match_history)
+	ui.hide_turn_toast()
 	ui.hide_modal()
 	ui.show_title(save_data, active_match, match_history)
 

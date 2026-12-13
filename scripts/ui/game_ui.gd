@@ -137,6 +137,15 @@ var _modal_history_box: VBoxContainer
 var _modal_primary_btn: Button
 var _modal_secondary_btn: Button
 
+var _toast_center: Control
+var _toast_panel: PanelContainer
+var _toast_badge_pill: PanelContainer
+var _toast_badge_lbl: Label
+var _toast_title_lbl: Label
+var _toast_sub_lbl: Label
+var _toast_timer := 0.0
+var _toast_tween: Tween
+
 var _current_banner_thumb_path := ""
 
 
@@ -151,6 +160,7 @@ func _ready() -> void:
 
 	_build_title_screen()
 	_build_hud()
+	_build_turn_toast()
 	_build_modal()
 
 
@@ -160,6 +170,10 @@ func _process(delta: float) -> void:
 		var d_icon := _active_die_icon as DiePipIcon
 		d_icon.pulse_amount = 0.5 + 0.5 * sin(_pulse_time * 5.0)
 		d_icon.queue_redraw()
+	if _toast_timer > 0.0:
+		_toast_timer -= delta
+		if _toast_timer <= 0.0:
+			hide_turn_toast()
 
 
 func _make_style(bg: Color, radius: int, border: Color = Color.TRANSPARENT, border_w: int = 0, pad_h: int = 16, pad_v: int = 10, shadow: bool = true) -> StyleBoxFlat:
@@ -492,6 +506,86 @@ func _build_hud() -> void:
 	_btn_hint = _make_button("Hint", COL_PURPLE, Color.WHITE, 13, 999, Color.TRANSPARENT, 0, 20, 10)
 	_btn_hint.pressed.connect(func(): hint_requested.emit())
 	bot_hb.add_child(_btn_hint)
+
+
+func _build_turn_toast() -> void:
+	_toast_center = CenterContainer.new()
+	_toast_center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_toast_center.offset_top = -120
+	_toast_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_toast_center.visible = false
+	_toast_center.modulate.a = 0.0
+	add_child(_toast_center)
+
+	_toast_panel = PanelContainer.new()
+	_toast_panel.custom_minimum_size = Vector2(310, 0)
+	_toast_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_toast_panel.add_theme_stylebox_override("panel", _make_style(Color.WHITE, 18, COL_BLUE, 2, 26, 16, true))
+	_toast_center.add_child(_toast_panel)
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 5)
+	vb.alignment = BoxContainer.ALIGNMENT_CENTER
+	vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_toast_panel.add_child(vb)
+
+	var badge_center := CenterContainer.new()
+	badge_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_toast_badge_pill = PanelContainer.new()
+	_toast_badge_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_toast_badge_pill.add_theme_stylebox_override("panel", _make_style(Color.WHITE, 999, COL_BLUE, 1, 12, 3, false))
+	_toast_badge_lbl = _make_label("DOUBLES!", 10, COL_BLUE, true)
+	_toast_badge_pill.add_child(_toast_badge_lbl)
+	badge_center.add_child(_toast_badge_pill)
+	vb.add_child(badge_center)
+
+	_toast_title_lbl = _make_label("Double 4s — 4 Moves!", 20, COL_NAVY)
+	if _font_ui_bold:
+		_toast_title_lbl.add_theme_font_override("font", _font_ui_bold)
+	_toast_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(_toast_title_lbl)
+
+	_toast_sub_lbl = _make_label("You rolled matching 4s and get 4 moves this turn", 12, COL_MUTED)
+	_toast_sub_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(_toast_sub_lbl)
+
+
+func show_turn_toast(badge: String, title: String, subtitle: String, kind: String = "info", duration_ms: int = 1600) -> void:
+	var accent := COL_BLUE
+	match kind:
+		"doubles":
+			accent = COL_BLUE
+		"bar":
+			accent = COL_CORAL
+		"skip":
+			accent = Color(0.85, 0.56, 0.05)
+		_:
+			accent = COL_TEAL
+
+	_toast_panel.add_theme_stylebox_override("panel", _make_style(Color.WHITE, 18, accent, 2, 26, 16, true))
+	_toast_badge_pill.add_theme_stylebox_override("panel", _make_style(Color.WHITE, 999, accent, 1, 12, 3, false))
+	_toast_badge_lbl.add_theme_color_override("font_color", accent)
+	_toast_badge_lbl.text = badge
+	_toast_title_lbl.text = title
+	_toast_sub_lbl.text = subtitle
+
+	_toast_timer = float(duration_ms) / 1000.0
+	if _toast_tween != null and _toast_tween.is_valid():
+		_toast_tween.kill()
+	_toast_center.visible = true
+	_toast_tween = create_tween()
+	_toast_tween.tween_property(_toast_center, "modulate:a", 1.0, 0.16)
+
+
+func hide_turn_toast() -> void:
+	_toast_timer = 0.0
+	if _toast_tween != null and _toast_tween.is_valid():
+		_toast_tween.kill()
+	if not _toast_center.visible:
+		return
+	_toast_tween = create_tween()
+	_toast_tween.tween_property(_toast_center, "modulate:a", 0.0, 0.22)
+	_toast_tween.chain().tween_callback(func(): _toast_center.visible = false)
 
 
 func _build_modal() -> void:
