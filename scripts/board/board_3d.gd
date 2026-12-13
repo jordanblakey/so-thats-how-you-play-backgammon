@@ -73,8 +73,8 @@ var _current_board: Dictionary = {}
 var _home_highlight_visible := false
 var _movement_path_visible := false
 
-var _base_cam_pos := Vector3(0.55, 21.0, 7.0)
-var _base_cam_target := Vector3(0.55, 0.0, -0.35)
+var _base_cam_pos := Vector3(0.55, 24.4, 8.1)
+var _base_cam_target := Vector3(0.55, 0.0, -0.25)
 
 var _checker_mesh_cache: ArrayMesh = null
 
@@ -128,7 +128,7 @@ func _setup_environment_and_lights() -> void:
 	key.light_energy = 0.24
 	key.shadow_enabled = true
 	key.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-	key.directional_shadow_max_distance = 31.0
+	key.directional_shadow_max_distance = 36.0
 	key.directional_shadow_fade_start = 1.0
 	key.shadow_bias = 0.022
 	key.shadow_normal_bias = 0.07
