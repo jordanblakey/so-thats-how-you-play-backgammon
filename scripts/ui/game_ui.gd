@@ -52,20 +52,39 @@ class DiePipIcon extends Control:
 		value = die_value
 		custom_minimum_size = Vector2(30, 30)
 
-	func _draw() -> void:
-		var border_w := 2
-		var expand := 0.0
-		if is_active:
-			border_w = 2 + int(round(pulse_amount * 2.5))
-			expand = float(border_w - 2) * 0.85
+	func _draw_smooth_rounded_rect(rect: Rect2, radius: float, color: Color) -> void:
+		var r := clampf(radius, 0.0, minf(rect.size.x, rect.size.y) * 0.5)
+		var pts := PackedVector2Array()
+		var segs := 10
+		var corners := [
+			{"c": Vector2(rect.position.x + rect.size.x - r, rect.position.y + r), "a0": -PI * 0.5, "a1": 0.0},
+			{"c": Vector2(rect.position.x + rect.size.x - r, rect.position.y + rect.size.y - r), "a0": 0.0, "a1": PI * 0.5},
+			{"c": Vector2(rect.position.x + r, rect.position.y + rect.size.y - r), "a0": PI * 0.5, "a1": PI},
+			{"c": Vector2(rect.position.x + r, rect.position.y + r), "a0": PI, "a1": PI * 1.5},
+		]
+		for corner in corners:
+			var center: Vector2 = corner["c"]
+			var a0: float = corner["a0"]
+			var a1: float = corner["a1"]
+			for i in range(segs + 1):
+				var a := lerpf(a0, a1, float(i) / float(segs))
+				pts.append(center + Vector2(cos(a), sin(a)) * r)
+		draw_colored_polygon(pts, color)
 
-		var rect := Rect2(Vector2(2.0 - expand, 2.0 - expand), size - Vector2(4.0 - expand * 2.0, 4.0 - expand * 2.0))
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = bg_color
-		sb.border_color = border_color
-		sb.set_border_width_all(border_w)
-		sb.set_corner_radius_all(6 + int(round(expand)))
-		sb.draw(get_canvas_item(), rect)
+	func _draw() -> void:
+		# Sub-pixel smooth floating-point outer border expansion (zero integer stepping!)
+		var base_pad := 2.0
+		var outer_expand := pulse_amount * 2.6 if is_active else 0.0
+		var outer_rect := Rect2(
+			Vector2(base_pad - outer_expand, base_pad - outer_expand),
+			size - Vector2((base_pad - outer_expand) * 2.0, (base_pad - outer_expand) * 2.0)
+		)
+		_draw_smooth_rounded_rect(outer_rect, 6.0 + outer_expand, border_color)
+
+		# Fixed crisp inner die face right on top so border grows smoothly outward with zero gap
+		var inner_pad := base_pad + 2.0
+		var inner_rect := Rect2(Vector2(inner_pad, inner_pad), size - Vector2(inner_pad * 2.0, inner_pad * 2.0))
+		_draw_smooth_rounded_rect(inner_rect, 4.2, bg_color)
 
 		if value < 1 or value > 6:
 			draw_line(Vector2(10, 15), Vector2(20, 15), pip_color, 2.0)
