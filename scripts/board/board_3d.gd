@@ -26,7 +26,7 @@ const COL_NAVY_INNER := Color(0.17, 0.22, 0.31)
 const COL_SELECT := Color(0.145, 0.388, 0.922)
 const COL_DEST := Color(0.16, 0.56, 0.95)
 const COL_HINT := Color(0.545, 0.361, 0.965)
-const COL_CHEVRON := Color(0.76, 0.79, 0.83)
+const COL_CHEVRON := Color(0.56, 0.60, 0.67)
 const COL_PATH_CORAL := Color(0.95, 0.48, 0.55)
 
 var camera: Camera3D
@@ -320,7 +320,6 @@ func _build_lathe_checker_mesh() -> ArrayMesh:
 func _build_board_geometry() -> void:
 	var frame_mat := _make_std_mat(COL_FRAME, 0.72, 0.0)
 	var floor_mat := _make_std_mat(COL_FLOOR, 0.85, 0.0)
-	var home_floor_mat := _make_std_mat(COL_HOME_FLOOR, 0.85, 0.0)
 	var bar_mat := _make_std_mat(COL_BAR, 0.78, 0.0)
 	var tray_mat := _make_std_mat(COL_TRAY, 0.82, 0.0)
 
@@ -333,9 +332,6 @@ func _build_board_geometry() -> void:
 
 	_add_box(_board_group, Vector3(total_w, 0.46, total_d), Vector3(center_x, -0.23, 0.0), frame_mat)
 	_add_box(_board_group, Vector3(play_half_w * 2.0, 0.06, PLAY_HALF_Z * 2.0), Vector3(0.0, 0.03, 0.0), floor_mat, false)
-
-	var home_w := 6.0 * POINT_PITCH
-	_add_box(_board_group, Vector3(home_w, 0.064, PLAY_HALF_Z), Vector3(BAR_HALF + home_w * 0.5, 0.031, PLAY_HALF_Z * 0.5), home_floor_mat, false)
 
 	var rail_h := 0.42
 	var rail_t := 0.42
@@ -371,14 +367,14 @@ func _build_board_geometry() -> void:
 		var hit_z := (-PLAY_HALF_Z + 2.35) if top else (PLAY_HALF_Z - 2.35)
 		_add_hitbox(Vector3(POINT_PITCH * 0.96, 1.0, 4.65), Vector3(x, 0.5, hit_z), "point", pt)
 
-	# Subtle directional chevrons along center aisle
-	var chev_mat := _make_std_mat(COL_CHEVRON, 0.8, 0.0)
-	var chev_mesh := _create_triangle_mesh(0.14, 0.34, 0.014)
+	# Subtle directional chevrons along center aisle (high enough contrast to read cleanly)
+	var chev_mat := _make_unshaded_mat(COL_CHEVRON, 0.85)
+	var chev_mesh := _create_triangle_mesh(0.16, 0.38, 0.016)
 	for cx in [-4.2, -2.4, 2.4, 4.2]:
 		var cb := MeshInstance3D.new()
 		cb.mesh = chev_mesh
 		cb.material_override = chev_mat
-		cb.position = Vector3(cx, 0.062, 0.42)
+		cb.position = Vector3(cx, 0.066, 0.42)
 		cb.rotation.y = PI * 0.5
 		cb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_board_group.add_child(cb)
@@ -386,7 +382,7 @@ func _build_board_geometry() -> void:
 		var ct := MeshInstance3D.new()
 		ct.mesh = chev_mesh
 		ct.material_override = chev_mat
-		ct.position = Vector3(cx, 0.062, -0.42)
+		ct.position = Vector3(cx, 0.066, -0.42)
 		ct.rotation.y = - PI * 0.5
 		ct.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_board_group.add_child(ct)
@@ -678,9 +674,6 @@ func _build_home_board_highlight() -> void:
 	_add_box(_home_highlight_group, Vector3(home_w, 0.03, t), Vector3(cx, 0.08, PLAY_HALF_Z - 0.04), border_mat, false)
 	_add_box(_home_highlight_group, Vector3(t, 0.03, PLAY_HALF_Z), Vector3(BAR_HALF + 0.04, 0.08, cz), border_mat, false)
 	_add_box(_home_highlight_group, Vector3(t, 0.03, PLAY_HALF_Z), Vector3(BAR_HALF + home_w - 0.04, 0.08, cz), border_mat, false)
-
-	var tint := _make_unshaded_mat(COL_CORAL, 0.08)
-	_add_box(_home_highlight_group, Vector3(home_w - 0.2, 0.015, PLAY_HALF_Z - 0.2), Vector3(cx, 0.072, cz), tint, false)
 
 	# Small raised "HOME BOARD" label tag centered on the bottom rail edge
 	var pill := _add_box(_home_highlight_group, Vector3(2.05, 0.08, 0.48), Vector3(cx, 0.44, PLAY_HALF_Z + 0.22), _make_unshaded_mat(COL_CORAL, 1.0), false)
