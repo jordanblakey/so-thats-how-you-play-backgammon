@@ -341,6 +341,25 @@ func _build_lathe_checker_mesh() -> ArrayMesh:
 	return st.commit()
 
 
+func _create_chevron_mesh(half_w: float, back_z: float, tip_z: float, notch_z: float, thickness: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var left := Vector3(-half_w, thickness, back_z)
+	var right := Vector3(half_w, thickness, back_z)
+	var tip := Vector3(0.0, thickness, tip_z)
+	var notch := Vector3(0.0, thickness, notch_z)
+
+	# Flat notched dart chevron (+Y top face, explicit upward normal, CW winding from +Y)
+	st.set_normal(Vector3.UP); st.add_vertex(left)
+	st.set_normal(Vector3.UP); st.add_vertex(notch)
+	st.set_normal(Vector3.UP); st.add_vertex(tip)
+	st.set_normal(Vector3.UP); st.add_vertex(notch)
+	st.set_normal(Vector3.UP); st.add_vertex(right)
+	st.set_normal(Vector3.UP); st.add_vertex(tip)
+
+	return st.commit()
+
+
 func _build_board_geometry() -> void:
 	var frame_mat := _make_std_mat(COL_FRAME, 0.72, 0.0)
 	var floor_mat := _make_std_mat(COL_FLOOR, 0.85, 0.0)
@@ -401,10 +420,10 @@ func _build_board_geometry() -> void:
 		var hit_z := (-PLAY_HALF_Z + 2.35) if top else (PLAY_HALF_Z - 2.35)
 		_add_hitbox(Vector3(POINT_PITCH * 0.96, 1.0, 4.65), Vector3(x, 0.5, hit_z), "point", pt)
 
-	# Subtle directional chevrons along center aisle (rendered behind blue highlight rings)
-	var chev_mat := _make_unshaded_mat(COL_CHEVRON, 0.85)
+	# Sleek notched dart directional chevrons along center aisle (rendered behind blue highlight rings)
+	var chev_mat := _make_unshaded_mat(COL_CHEVRON, 0.65)
 	chev_mat.render_priority = -1
-	var chev_mesh := _create_triangle_mesh(0.16, 0.38, 0.016)
+	var chev_mesh := _create_chevron_mesh(0.16, -0.22, 0.26, -0.06, 0.012)
 	for cx in [-4.2, -2.4, 2.4, 4.2]:
 		var cb := MeshInstance3D.new()
 		cb.mesh = chev_mesh
@@ -766,8 +785,8 @@ func _build_movement_path() -> void:
 		var b := _add_box(_movement_path_group, Vector3(seg_len, 0.02, 0.12), mid, mat, false)
 		b.rotation.y = - atan2(p1.z - p0.z, p1.x - p0.x)
 
-	# Arrowheads along the path
-	var chev_mesh := _create_triangle_mesh(0.22, 0.42, 0.025)
+	# Notched dart arrowheads along the Lesson 1 movement path
+	var chev_mesh := _create_chevron_mesh(0.22, -0.22, 0.28, -0.06, 0.018)
 	for ax in [3.5, 1.5, -1.0, -3.2]:
 		var at := MeshInstance3D.new()
 		at.mesh = chev_mesh
