@@ -112,24 +112,24 @@ func _setup_environment_and_lights() -> void:
 	env.background_color = COL_BG
 	# Restore exact previous lighting setup so only the color hue changes
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.88, 0.90, 0.94)
-	env.ambient_light_energy = 0.10
+	env.ambient_light_color = Color(0.91, 0.92, 0.95)
+	env.ambient_light_energy = 0.13
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_exposure = 0.85
+	env.tonemap_exposure = 0.88
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
 
 	var key := DirectionalLight3D.new()
 	key.light_color = Color(1.0, 0.99, 0.98)
-	key.light_energy = 0.28
+	key.light_energy = 0.33
 	key.shadow_enabled = true
 	key.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	key.directional_shadow_max_distance = 31.0
 	key.directional_shadow_fade_start = 1.0
 	key.shadow_bias = 0.022
 	key.shadow_normal_bias = 0.07
-	key.shadow_opacity = 0.45
+	key.shadow_opacity = 0.38
 	key.shadow_blur = 3.0
 	key.position = Vector3(7.0, 16.0, 9.5)
 	key.look_at_from_position(key.position, Vector3.ZERO, Vector3.UP)
@@ -137,7 +137,7 @@ func _setup_environment_and_lights() -> void:
 
 	var fill := DirectionalLight3D.new()
 	fill.light_color = Color(0.88, 0.94, 1.0)
-	fill.light_energy = 0.02
+	fill.light_energy = 0.04
 	fill.shadow_enabled = false
 	fill.position = Vector3(-9.0, 10.0, -7.0)
 	fill.look_at_from_position(fill.position, Vector3.ZERO, Vector3.UP)
