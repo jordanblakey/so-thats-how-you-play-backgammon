@@ -474,7 +474,10 @@ func _create_die_node(_die_index: int) -> Node3D:
 	var inner := s - r * 2.0
 	var h := s * 0.5
 
-	var body_mat := _make_std_mat(Color(0.95, 0.96, 0.98), 0.36, 0.0)
+	var body_mat := _make_std_mat(Color(0.955, 0.945, 0.922), 0.22, 0.0)
+	body_mat.clearcoat_enabled = true
+	body_mat.clearcoat = 0.55
+	body_mat.clearcoat_roughness = 0.14
 	_dice_body_mats.append(body_mat)
 
 	# Tactile rounded cube built from 3 overlapping core boxes + 12 edge cylinders + 8 corner spheres
@@ -495,7 +498,7 @@ func _create_die_node(_die_index: int) -> Node3D:
 	edge_mesh.top_radius = r
 	edge_mesh.bottom_radius = r
 	edge_mesh.height = inner
-	edge_mesh.radial_segments = 14
+	edge_mesh.radial_segments = 24
 	var e := inner * 0.5
 	for sx in [-e, e]:
 		for sz in [-e, e]:
@@ -522,8 +525,8 @@ func _create_die_node(_die_index: int) -> Node3D:
 	var corner_mesh := SphereMesh.new()
 	corner_mesh.radius = r
 	corner_mesh.height = r * 2.0
-	corner_mesh.radial_segments = 12
-	corner_mesh.rings = 6
+	corner_mesh.radial_segments = 20
+	corner_mesh.rings = 10
 	for sx in [-e, e]:
 		for sy in [-e, e]:
 			for sz in [-e, e]:
@@ -595,10 +598,10 @@ func set_dice_used_state(used_moves: int, total_moves: int) -> void:
 
 	for i in range(2):
 		if die_used[i]:
-			_dice_body_mats[i].albedo_color = Color(0.58, 0.62, 0.68)
-			_dice_pip_mats[i].albedo_color = Color(0.26, 0.29, 0.34)
+			_dice_body_mats[i].albedo_color = Color(0.60, 0.62, 0.65)
+			_dice_pip_mats[i].albedo_color = Color(0.28, 0.30, 0.34)
 		else:
-			_dice_body_mats[i].albedo_color = Color(0.95, 0.96, 0.98)
+			_dice_body_mats[i].albedo_color = Color(0.955, 0.945, 0.922)
 			_dice_pip_mats[i].albedo_color = Color(0.04, 0.05, 0.07)
 
 
