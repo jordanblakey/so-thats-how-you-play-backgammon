@@ -110,27 +110,31 @@ func _setup_environment_and_lights() -> void:
 	env.background_color = COL_BG
 	# Balanced, soft studio lighting so white surfaces stay clean and colors stay rich
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.94, 0.95, 0.98)
-	env.ambient_light_energy = 0.22
+	env.ambient_light_color = Color(0.92, 0.94, 0.97)
+	env.ambient_light_energy = 0.16
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_exposure = 0.92
+	env.tonemap_exposure = 0.90
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
 
 	var key := DirectionalLight3D.new()
 	key.light_color = Color(1.0, 0.99, 0.98)
-	key.light_energy = 0.52
+	key.light_energy = 0.65
 	key.shadow_enabled = true
-	key.shadow_bias = 0.03
-	key.shadow_opacity = 0.45
+	key.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	key.directional_shadow_max_distance = 32.0
+	key.shadow_bias = 0.005
+	key.shadow_normal_bias = 0.08
+	key.shadow_opacity = 0.72
+	key.shadow_blur = 1.6
 	key.position = Vector3(5.5, 19.0, 8.5)
 	key.look_at_from_position(key.position, Vector3.ZERO, Vector3.UP)
 	add_child(key)
 
 	var fill := DirectionalLight3D.new()
 	fill.light_color = Color(0.88, 0.94, 1.0)
-	fill.light_energy = 0.08
+	fill.light_energy = 0.06
 	fill.shadow_enabled = false
 	fill.position = Vector3(-9.0, 10.0, -7.0)
 	fill.look_at_from_position(fill.position, Vector3.ZERO, Vector3.UP)
@@ -434,12 +438,12 @@ func _create_die_node() -> Node3D:
 	plate_mesh.size = Vector3(s - 0.06, 0.016, s - 0.06)
 	var h := s * 0.5
 	var face_defs := [
-		{"pos": Vector3(0, h, 0), "rot": Vector3.ZERO},                   # +Y (1)
-		{"pos": Vector3(0, -h, 0), "rot": Vector3(PI, 0, 0)},             # -Y (6)
-		{"pos": Vector3(0, 0, h), "rot": Vector3(PI * 0.5, 0, 0)},        # +Z (2)
-		{"pos": Vector3(0, 0, -h), "rot": Vector3(-PI * 0.5, 0, 0)},      # -Z (5)
-		{"pos": Vector3(h, 0, 0), "rot": Vector3(0, 0, -PI * 0.5)},       # +X (3)
-		{"pos": Vector3(-h, 0, 0), "rot": Vector3(0, 0, PI * 0.5)},       # -X (4)
+		{"pos": Vector3(0, h, 0), "rot": Vector3.ZERO}, # +Y (1)
+		{"pos": Vector3(0, -h, 0), "rot": Vector3(PI, 0, 0)}, # -Y (6)
+		{"pos": Vector3(0, 0, h), "rot": Vector3(PI * 0.5, 0, 0)}, # +Z (2)
+		{"pos": Vector3(0, 0, -h), "rot": Vector3(-PI * 0.5, 0, 0)}, # -Z (5)
+		{"pos": Vector3(h, 0, 0), "rot": Vector3(0, 0, -PI * 0.5)}, # +X (3)
+		{"pos": Vector3(-h, 0, 0), "rot": Vector3(0, 0, PI * 0.5)}, # -X (4)
 	]
 	for fd in face_defs:
 		var plate := MeshInstance3D.new()
