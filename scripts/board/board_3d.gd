@@ -36,6 +36,9 @@ var _highlights_group: Node3D
 var _hint_group: Node3D
 var _home_highlight_group: Node3D
 var _movement_path_group: Node3D
+var _movement_curve: Curve3D
+var _movement_chevrons: Array[Node3D] = []
+var _movement_end_arrow: Node3D
 var _dice_group: Node3D
 
 var _player_checkers: Array[Node3D] = []
@@ -748,66 +751,144 @@ func _build_home_board_highlight() -> void:
 	_home_highlight_group.visible = false
 
 
-## Builds the coral counter-clockwise tutorial movement path with arrowheads (matching Lesson 1 screenshot).
+## Builds the exact animated coral counter-clockwise tutorial movement path ported from src/board3d.ts.
 func _build_movement_path() -> void:
-	var mat := _make_unshaded_mat(COL_PATH_CORAL, 0.92)
-	var y := 0.28 # Above the center bar (0.24) so the path flows cleanly across it
-	var z_top := -1.85
-	var z_bot := 1.85
-	var x_right := 5.6
-	var x_left := -4.6
-	var r := (z_bot - z_top) * 0.5
+	var path_y := 0.285
+	var lane_z := 1.68
+	var turn_cx := -4.2
+	var start_x := 5.65
+	var end_x := 5.35
 
-	# Start dot (top-right)
+	var curve := Curve3D.new()
+	curve.bake_interval = 0.12
+	var top_steps := 16
+	for i in range(top_steps + 1):
+		var t := float(i) / float(top_steps)
+		curve.add_point(Vector3(lerpf(start_x, turn_cx, t), path_y, -lane_z))
+	var arc_steps := 20
+	for i in range(1, arc_steps):
+		var a := -PI * 0.5 - (float(i) / float(arc_steps)) * PI
+		curve.add_point(Vector3(turn_cx + cos(a) * lane_z, path_y, sin(a) * lane_z))
+	var bot_steps := 16
+	for i in range(bot_steps + 1):
+		var t := float(i) / float(bot_steps)
+		curve.add_point(Vector3(lerpf(turn_cx, end_x, t), path_y, lane_z))
+	_movement_curve = curve
+
+	var white_mat := _make_unshaded_mat(Color.WHITE, 0.96)
+	white_mat.render_priority = 3
+	var coral_mat := _make_unshaded_mat(COL_PATH_CORAL, 0.96)
+	coral_mat.render_priority = 4
+
+	var total_len := curve.get_baked_length()
+	var rib_segs := 90
+	for i in range(rib_segs):
+		var p0 := curve.sample_baked((float(i) / float(rib_segs)) * total_len)
+		var p1 := curve.sample_baked((float(i + 1) / float(rib_segs)) * total_len)
+		var mid := (p0 + p1) * 0.5
+		var seg_len := p0.distance_to(p1) + 0.04
+		var yaw := -atan2(p1.z - p0.z, p1.x - p0.x)
+		var halo := _add_box(_movement_path_group, Vector3(seg_len, 0.012, 0.22), Vector3(mid.x, path_y - 0.006, mid.z), white_mat, false)
+		halo.rotation.y = yaw
+		var core := _add_box(_movement_path_group, Vector3(seg_len, 0.014, 0.12), Vector3(mid.x, path_y, mid.z), coral_mat, false)
+		core.rotation.y = yaw
+
+	var dot_back := MeshInstance3D.new()
+	var dbm := CylinderMesh.new()
+	dbm.top_radius = 0.20
+	dbm.bottom_radius = 0.20
+	dbm.height = 0.02
+	dot_back.mesh = dbm
+	dot_back.material_override = white_mat
+	dot_back.position = Vector3(start_x, path_y - 0.004, -lane_z)
+	dot_back.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_movement_path_group.add_child(dot_back)
+
 	var dot := MeshInstance3D.new()
 	var dm := CylinderMesh.new()
 	dm.top_radius = 0.14
 	dm.bottom_radius = 0.14
-	dm.height = 0.04
+	dm.height = 0.024
 	dot.mesh = dm
-	dot.material_override = mat
-	dot.position = Vector3(x_right, y, z_top)
+	dot.material_override = coral_mat
+	dot.position = Vector3(start_x, path_y + 0.002, -lane_z)
 	dot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_movement_path_group.add_child(dot)
 
-	# Top straight ribbon (right -> left)
-	_add_box(_movement_path_group, Vector3(x_right - x_left, 0.02, 0.12), Vector3((x_right + x_left) * 0.5, y, z_top), mat, false)
-	# Bottom straight ribbon (left -> right)
-	_add_box(_movement_path_group, Vector3(x_right - x_left, 0.02, 0.12), Vector3((x_right + x_left) * 0.5, y, z_bot), mat, false)
+	var chev_back_mesh := _create_chevron_mesh(0.27, -0.26, 0.34, -0.06, 0.014)
+	var chev_front_mesh := _create_chevron_mesh(0.21, -0.20, 0.27, -0.05, 0.018)
+	var chev_back_mat := _make_unshaded_mat(Color.WHITE, 0.98)
+	chev_back_mat.render_priority = 5
+	var chev_front_mat := _make_unshaded_mat(COL_PATH_CORAL, 1.0)
+	chev_front_mat.render_priority = 6
 
-	# Smooth U-turn arc on the left side
-	var segs := 18
-	for i in range(segs):
-		var a0 := -PI * 0.5 - (float(i) / float(segs)) * PI
-		var a1 := -PI * 0.5 - (float(i + 1) / float(segs)) * PI
-		var p0 := Vector3(x_left + cos(a0) * r, y, sin(a0) * r)
-		var p1 := Vector3(x_left + cos(a1) * r, y, sin(a1) * r)
-		var mid := (p0 + p1) * 0.5
-		var seg_len := p0.distance_to(p1) + 0.04
-		var b := _add_box(_movement_path_group, Vector3(seg_len, 0.02, 0.12), mid, mat, false)
-		b.rotation.y = - atan2(p1.z - p0.z, p1.x - p0.x)
+	_movement_chevrons.clear()
+	for _i in range(8):
+		var g := Node3D.new()
+		var back := MeshInstance3D.new()
+		back.mesh = chev_back_mesh
+		back.material_override = chev_back_mat
+		back.position.y = 0.006
+		back.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var front := MeshInstance3D.new()
+		front.mesh = chev_front_mesh
+		front.material_override = chev_front_mat
+		front.position.y = 0.012
+		front.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		g.add_child(back)
+		g.add_child(front)
+		_movement_path_group.add_child(g)
+		_movement_chevrons.append(g)
 
-	# Notched dart arrowheads along the Lesson 1 movement path
-	var chev_mesh := _create_chevron_mesh(0.22, -0.22, 0.28, -0.06, 0.018)
-	for ax in [3.5, 1.5, -1.0, -3.2]:
-		var at := MeshInstance3D.new()
-		at.mesh = chev_mesh
-		at.material_override = mat
-		at.position = Vector3(ax, y, z_top)
-		at.rotation.y = - PI * 0.5
-		at.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_movement_path_group.add_child(at)
-
-	for ax in [-3.2, -1.0, 1.5, 3.5, 5.75]:
-		var ab := MeshInstance3D.new()
-		ab.mesh = chev_mesh
-		ab.material_override = mat
-		ab.position = Vector3(ax, y, z_bot)
-		ab.rotation.y = PI * 0.5
-		ab.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_movement_path_group.add_child(ab)
+	_movement_end_arrow = Node3D.new()
+	var end_back := MeshInstance3D.new()
+	end_back.mesh = _create_chevron_mesh(0.38, -0.34, 0.46, -0.08, 0.016)
+	end_back.material_override = chev_back_mat
+	end_back.position.y = 0.006
+	end_back.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var end_front := MeshInstance3D.new()
+	end_front.mesh = _create_chevron_mesh(0.31, -0.28, 0.38, -0.07, 0.022)
+	end_front.material_override = chev_front_mat
+	end_front.position.y = 0.014
+	end_front.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_movement_end_arrow.add_child(end_back)
+	_movement_end_arrow.add_child(end_front)
+	_movement_end_arrow.position = Vector3(end_x + 0.12, path_y, lane_z)
+	_movement_end_arrow.rotation.y = PI * 0.5
+	_movement_path_group.add_child(_movement_end_arrow)
 
 	_movement_path_group.visible = false
+
+
+func _update_movement_path() -> void:
+	if _movement_curve == null or _movement_chevrons.is_empty():
+		return
+	var total_len := _movement_curve.get_baked_length()
+	var count := _movement_chevrons.size()
+	var speed := 0.15
+	for i in range(count):
+		var u := fmod(float(i) / float(count) + _time * speed, 1.0)
+		var d0 := u * total_len
+		var d1 := minf(d0 + 0.08, total_len)
+		var pt := _movement_curve.sample_baked(d0)
+		var pt_next := _movement_curve.sample_baked(d1)
+		if d1 - d0 < 0.01:
+			pt_next = pt + Vector3(0.08, 0.0, 0.0)
+		var tan := (pt_next - pt).normalized()
+		var chev := _movement_chevrons[i]
+		chev.position = pt
+		chev.rotation.y = atan2(tan.x, tan.z)
+
+		var s := 1.0
+		if u < 0.06:
+			s = u / 0.06
+		elif u > 0.90:
+			s = (1.0 - u) / 0.10
+		chev.scale = Vector3(s, 1.0, s)
+
+	if _movement_end_arrow != null:
+		var end_pulse := 1.0 + sin(_time * 4.8) * 0.09
+		_movement_end_arrow.scale = Vector3(end_pulse, 1.0, end_pulse)
 
 
 func set_title_mode(enabled: bool) -> void:
@@ -1114,6 +1195,9 @@ func _process(delta: float) -> void:
 	if _dice_roll_ready:
 		for r in _dice_ready_rings:
 			r.scale = Vector3(pulse, 0.18, pulse)
+
+	if _movement_path_visible:
+		_update_movement_path()
 
 	if _hint_active:
 		for hr in _hint_rings:
