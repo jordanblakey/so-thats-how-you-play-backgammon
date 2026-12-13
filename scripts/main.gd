@@ -94,6 +94,12 @@ func _connect_ui_signals() -> void:
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel"):
+		if screen == "playing" or screen == "gameover":
+			return_to_title()
+		else:
+			ui.hide_modal()
+		return
 	if screen != "playing":
 		return
 	if event.is_action_pressed("roll_dice") and phase == "await_roll" and turn == BackgammonRules.PLAYER_HUMAN:
