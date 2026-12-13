@@ -119,10 +119,6 @@ func _setup_environment_and_lights() -> void:
 	env.ambient_light_energy = 0.13
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.tonemap_exposure = 0.88
-	# Screen-space AO (active if rendered under Forward+; contact AO discs below cover GL Compatibility / Web)
-	env.ssao_enabled = true
-	env.ssao_radius = 0.6
-	env.ssao_intensity = 1.4
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
@@ -499,26 +495,6 @@ func _create_checker_node(outer_color: Color, inner_color: Color) -> Node3D:
 	cap.position.y = CHECKER_THICKNESS * 0.5 - 0.028
 	cap.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	g.add_child(cap)
-
-	# Subtle baked ambient occlusion inside the recessed checker dish
-	var dish_ao := MeshInstance3D.new()
-	var dpm := PlaneMesh.new()
-	dpm.size = Vector2(CHECKER_RADIUS * 1.32, CHECKER_RADIUS * 1.32)
-	dish_ao.mesh = dpm
-	dish_ao.material_override = _create_ao_disc_material(0.06)
-	dish_ao.position.y = CHECKER_THICKNESS * 0.5 - 0.020
-	dish_ao.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	g.add_child(dish_ao)
-
-	# Grounded contact AO shadow disc under each checker (works on WebGL / GL Compatibility!)
-	var base_ao := MeshInstance3D.new()
-	var bpm := PlaneMesh.new()
-	bpm.size = Vector2(CHECKER_RADIUS * 2.45, CHECKER_RADIUS * 2.45)
-	base_ao.mesh = bpm
-	base_ao.material_override = _create_ao_disc_material(0.13)
-	base_ao.position.y = -CHECKER_THICKNESS * 0.5 + 0.004
-	base_ao.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	g.add_child(base_ao)
 
 	return g
 
