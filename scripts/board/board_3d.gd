@@ -559,8 +559,11 @@ func _create_die_node(_die_index: int) -> Node3D:
 				sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 				g.add_child(sp)
 
-	# Lit near-black disc pips oriented along each face normal so shadows affect them naturally
-	var pip_mat := _make_std_mat(Color(0.04, 0.05, 0.07), 0.35, 0.0)
+	# Lit glossy near-black disc pips so light/shadows and crisp specular highlights catch naturally
+	var pip_mat := _make_std_mat(Color(0.04, 0.05, 0.07), 0.18, 0.05)
+	pip_mat.clearcoat_enabled = true
+	pip_mat.clearcoat = 0.75
+	pip_mat.clearcoat_roughness = 0.12
 	_dice_pip_mats.append(pip_mat)
 	var pip_mesh := CylinderMesh.new()
 	pip_mesh.top_radius = 0.048
