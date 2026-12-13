@@ -675,21 +675,6 @@ func _build_home_board_highlight() -> void:
 	_add_box(_home_highlight_group, Vector3(t, 0.03, PLAY_HALF_Z), Vector3(BAR_HALF + 0.04, 0.08, cz), border_mat, false)
 	_add_box(_home_highlight_group, Vector3(t, 0.03, PLAY_HALF_Z), Vector3(BAR_HALF + home_w - 0.04, 0.08, cz), border_mat, false)
 
-	# Small raised "HOME BOARD" label tag centered on the bottom rail edge
-	var pill := _add_box(_home_highlight_group, Vector3(2.05, 0.08, 0.48), Vector3(cx, 0.44, PLAY_HALF_Z + 0.22), _make_unshaded_mat(COL_CORAL, 1.0), false)
-	pill.rotation_degrees = Vector3(18, 0, 0)
-
-	var label := Label3D.new()
-	label.text = "● HOME BOARD"
-	label.font_size = 28
-	label.pixel_size = 0.0085
-	label.modulate = Color.WHITE
-	label.outline_size = 0
-	label.position = Vector3(cx, 0.50, PLAY_HALF_Z + 0.22)
-	label.rotation_degrees = Vector3(-72, 0, 0)
-	label.no_depth_test = true
-	_home_highlight_group.add_child(label)
-
 	_home_highlight_group.visible = false
 
 
