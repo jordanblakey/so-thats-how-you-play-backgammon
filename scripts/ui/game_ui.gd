@@ -1,0 +1,594 @@
+class_name GameUI
+extends CanvasLayer
+
+signal start_tutorial_requested
+signal start_campaign_requested(match_num: int)
+signal continue_campaign_requested
+signal open_history_requested
+signal clear_history_requested
+signal reset_progress_requested
+signal back_to_menu_requested
+signal roll_dice_requested
+signal undo_requested
+signal hint_requested
+signal toggle_assist_requested
+signal toggle_mute_requested
+signal toggle_music_mute_requested
+signal modal_primary_requested
+signal modal_secondary_requested
+
+const COL_TEXT := Color(0.06, 0.09, 0.16)
+const COL_MUTED := Color(0.39, 0.45, 0.55)
+const COL_CORAL := Color(0.957, 0.247, 0.369)
+const COL_TEAL := Color(0.078, 0.722, 0.651)
+const COL_AMBER := Color(0.984, 0.749, 0.141)
+const COL_AMBER_BG := Color(1.0, 0.965, 0.855)
+const COL_NAVY := Color(0.118, 0.161, 0.231)
+const COL_BLUE := Color(0.145, 0.388, 0.922)
+const COL_PURPLE := Color(0.545, 0.361, 0.965)
+const COL_BORDER := Color(0.886, 0.910, 0.941)
+
+var _font_ui: Font
+var _font_mono: Font
+
+var _title_panel: Control
+var _title_badge_pill: PanelContainer
+var _title_learn_btn: Button
+var _title_continue_btn: Button
+var _title_campaign_btns: Array[Button] = []
+var _title_assist_btn: Button
+var _title_history_btn: Button
+
+var _hud_root: Control
+var _hud_mode_lbl: Label
+var _hud_turn_dot: ColorRect
+var _hud_turn_lbl: Label
+var _hud_dice_box: HBoxContainer
+var _hud_pips_lbl: Label
+var _hud_banner_panel: PanelContainer
+var _hud_banner_thumb: TextureRect
+var _hud_banner_lbl: Label
+var _btn_music: Button
+var _btn_mute: Button
+var _btn_roll: Button
+var _btn_undo: Button
+var _btn_hint: Button
+
+var _modal_backdrop: Control
+var _modal_tag_lbl: Label
+var _modal_title_lbl: Label
+var _modal_image: TextureRect
+var _modal_body_lbl: Label
+var _modal_history_box: VBoxContainer
+var _modal_primary_btn: Button
+var _modal_secondary_btn: Button
+
+var _current_banner_thumb_path := ""
+
+
+func _ready() -> void:
+	if ResourceLoader.exists("res://assets/fonts/VarelaRound-Regular.ttf"):
+		_font_ui = load("res://assets/fonts/VarelaRound-Regular.ttf")
+	if ResourceLoader.exists("res://assets/fonts/SpaceMono-Bold.ttf"):
+		_font_mono = load("res://assets/fonts/SpaceMono-Bold.ttf")
+
+	_build_title_screen()
+	_build_hud()
+	_build_modal()
+
+
+func _make_style(bg: Color, radius: int, border: Color = Color.TRANSPARENT, border_w: int = 0, pad_h: int = 16, pad_v: int = 10, shadow: bool = true) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = bg
+	sb.set_corner_radius_all(radius)
+	if border_w > 0:
+		sb.set_border_width_all(border_w)
+		sb.border_color = border
+	if shadow:
+		sb.shadow_color = Color(0.05, 0.09, 0.16, 0.08)
+		sb.shadow_size = 10
+		sb.shadow_offset = Vector2(0, 3)
+	sb.content_margin_left = pad_h
+	sb.content_margin_right = pad_h
+	sb.content_margin_top = pad_v
+	sb.content_margin_bottom = pad_v
+	return sb
+
+
+func _make_button(text: String, bg: Color, fg: Color = Color.WHITE, font_size: int = 14, radius: int = 999, border: Color = Color.TRANSPARENT, border_w: int = 0, pad_h: int = 18, pad_v: int = 9) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.focus_mode = Control.FOCUS_NONE
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	if _font_ui:
+		b.add_theme_font_override("font", _font_ui)
+	b.add_theme_font_size_override("font_size", font_size)
+	b.add_theme_color_override("font_color", fg)
+	b.add_theme_color_override("font_hover_color", fg)
+	b.add_theme_color_override("font_pressed_color", fg)
+	b.add_theme_color_override("font_disabled_color", Color(fg.r, fg.g, fg.b, 0.50))
+
+	var normal := _make_style(bg, radius, border, border_w, pad_h, pad_v, bg.a > 0.5)
+	b.add_theme_stylebox_override("normal", normal)
+
+	var hover := normal.duplicate()
+	hover.bg_color = bg.lightened(0.06) if bg != Color.WHITE else Color(0.96, 0.97, 0.99)
+	b.add_theme_stylebox_override("hover", hover)
+
+	var pressed := normal.duplicate()
+	pressed.bg_color = bg.darkened(0.06)
+	b.add_theme_stylebox_override("pressed", pressed)
+
+	var disabled := normal.duplicate()
+	disabled.bg_color = Color(bg.r, bg.g, bg.b, 0.40)
+	disabled.shadow_size = 0
+	b.add_theme_stylebox_override("disabled", disabled)
+	return b
+
+
+func _make_label(text: String, size: int = 14, color: Color = COL_TEXT, mono: bool = false) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", color)
+	if mono and _font_mono:
+		l.add_theme_font_override("font", _font_mono)
+	elif _font_ui:
+		l.add_theme_font_override("font", _font_ui)
+	return l
+
+
+func _make_dot(color: Color, size: float = 10.0) -> Panel:
+	var p := Panel.new()
+	p.custom_minimum_size = Vector2(size, size)
+	p.add_theme_stylebox_override("panel", _make_style(color, 999, Color.TRANSPARENT, 0, 0, 0, false))
+	return p
+
+
+func _build_title_screen() -> void:
+	_title_panel = Control.new()
+	_title_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(_title_panel)
+
+	var dimmer := ColorRect.new()
+	dimmer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dimmer.color = Color(0.93, 0.945, 0.965, 0.46)
+	_title_panel.add_child(dimmer)
+
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_title_panel.add_child(center)
+
+	var card := PanelContainer.new()
+	card.custom_minimum_size = Vector2(390, 0)
+	card.add_theme_stylebox_override("panel", _make_style(Color.WHITE, 24, Color(0.92, 0.94, 0.96), 1, 28, 26, true))
+	center.add_child(card)
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 11)
+	vb.alignment = BoxContainer.ALIGNMENT_CENTER
+	card.add_child(vb)
+
+	# 4 colored dots matching web title card
+	var dots_hb := HBoxContainer.new()
+	dots_hb.alignment = BoxContainer.ALIGNMENT_CENTER
+	dots_hb.add_theme_constant_override("separation", 8)
+	for c in [COL_CORAL, COL_AMBER, COL_TEAL, COL_NAVY]:
+		dots_hb.add_child(_make_dot(c, 10.0))
+	vb.add_child(dots_hb)
+
+	# Golden Champion Badge pill
+	var badge_center := CenterContainer.new()
+	_title_badge_pill = PanelContainer.new()
+	_title_badge_pill.add_theme_stylebox_override("panel", _make_style(COL_AMBER_BG, 999, COL_AMBER, 1, 14, 4, false))
+	var badge_lbl := _make_label("★ CAMPAIGN CHAMPION ★", 10, Color(0.62, 0.41, 0.04), true)
+	_title_badge_pill.add_child(badge_lbl)
+	badge_center.add_child(_title_badge_pill)
+	_title_badge_pill.visible = false
+	vb.add_child(badge_center)
+
+	var title := _make_label("So That's How You\nPlay Backgammon", 27, COL_NAVY)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(title)
+
+	var subtitle := _make_label("Learn every rule step by step, then conquer the 3-match AI campaign.", 12, COL_MUTED)
+	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	vb.add_child(subtitle)
+
+	var spacer_top := Control.new()
+	spacer_top.custom_minimum_size = Vector2(0, 2)
+	vb.add_child(spacer_top)
+
+	_title_learn_btn = _make_button("Learn to Play (4 Lessons)", COL_CORAL, Color.WHITE, 14, 999, Color.TRANSPARENT, 0, 20, 11)
+	_title_learn_btn.pressed.connect(func(): start_tutorial_requested.emit())
+	vb.add_child(_title_learn_btn)
+
+	var play_camp_btn := _make_button("Play Campaign (3 Matches)", COL_TEAL, Color.WHITE, 14, 999, Color.TRANSPARENT, 0, 20, 11)
+	play_camp_btn.pressed.connect(func(): start_campaign_requested.emit(1))
+	vb.add_child(play_camp_btn)
+
+	_title_continue_btn = _make_button("Continue Active Match", COL_BLUE, Color.WHITE, 13, 999, Color.TRANSPARENT, 0, 16, 8)
+	_title_continue_btn.pressed.connect(func(): continue_campaign_requested.emit())
+	_title_continue_btn.visible = false
+	vb.add_child(_title_continue_btn)
+
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 8)
+	vb.add_child(hb)
+
+	var labels := ["MATCH 1\nNovice", "MATCH 2\nIntermediate", "MATCH 3\nMaster"]
+	for i in range(3):
+		var match_num := i + 1
+		var b := _make_button(labels[i], Color.WHITE, COL_NAVY, 11, 14, COL_TEAL, 1, 10, 8)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.pressed.connect(func(): start_campaign_requested.emit(match_num))
+		hb.add_child(b)
+		_title_campaign_btns.append(b)
+
+	var foot_hb := HBoxContainer.new()
+	foot_hb.alignment = BoxContainer.ALIGNMENT_CENTER
+	foot_hb.add_theme_constant_override("separation", 8)
+	vb.add_child(foot_hb)
+
+	_title_assist_btn = _make_button("Assist Indicators: ON", Color.WHITE, COL_BLUE, 11, 999, COL_BLUE, 1, 12, 6)
+	_title_assist_btn.pressed.connect(func(): toggle_assist_requested.emit())
+	foot_hb.add_child(_title_assist_btn)
+
+	_title_history_btn = _make_button("Match History", Color.WHITE, COL_NAVY, 11, 999, COL_BORDER, 1, 12, 6)
+	_title_history_btn.pressed.connect(func(): open_history_requested.emit())
+	foot_hb.add_child(_title_history_btn)
+
+
+func _build_hud() -> void:
+	_hud_root = Control.new()
+	_hud_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_hud_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hud_root.visible = false
+	add_child(_hud_root)
+
+	# TOP LEFT: Separate floating pills (Menu + Lesson/Match)
+	var tl := HBoxContainer.new()
+	tl.position = Vector2(16, 14)
+	tl.add_theme_constant_override("separation", 8)
+	_hud_root.add_child(tl)
+
+	var menu_btn := _make_button("← Menu", Color.WHITE, COL_NAVY, 12, 999, COL_BORDER, 1, 14, 7)
+	menu_btn.pressed.connect(func(): back_to_menu_requested.emit())
+	tl.add_child(menu_btn)
+
+	var mode_pill := PanelContainer.new()
+	mode_pill.add_theme_stylebox_override("panel", _make_style(Color.WHITE, 999, COL_BORDER, 1, 14, 7, true))
+	_hud_mode_lbl = _make_label("Lesson 1 of 4 · Board & Movement", 12, COL_NAVY)
+	mode_pill.add_child(_hud_mode_lbl)
+	tl.add_child(mode_pill)
+
+	# TOP RIGHT: Separate Music & SFX pills
+	var tr := HBoxContainer.new()
+	tr.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	tr.offset_left = -210
+	tr.offset_right = -16
+	tr.offset_top = 14
+	tr.alignment = BoxContainer.ALIGNMENT_END
+	tr.add_theme_constant_override("separation", 8)
+	_hud_root.add_child(tr)
+
+	_btn_music = _make_button("Music Off", Color.WHITE, COL_MUTED, 12, 999, COL_BORDER, 1, 13, 7)
+	_btn_music.pressed.connect(func(): toggle_music_mute_requested.emit())
+	tr.add_child(_btn_music)
+
+	_btn_mute = _make_button("SFX On", Color.WHITE, COL_NAVY, 12, 999, COL_BORDER, 1, 13, 7)
+	_btn_mute.pressed.connect(func(): toggle_mute_requested.emit())
+	tr.add_child(_btn_mute)
+
+	# TOP CENTER: Turn/Dice/Pips pill + teal-bordered instruction card
+	var tc_wrap := VBoxContainer.new()
+	tc_wrap.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	tc_wrap.offset_top = 12
+	tc_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tc_wrap.add_theme_constant_override("separation", 8)
+	_hud_root.add_child(tc_wrap)
+
+	var pill_center := CenterContainer.new()
+	pill_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tc_wrap.add_child(pill_center)
+
+	var status_pill := PanelContainer.new()
+	status_pill.add_theme_stylebox_override("panel", _make_style(Color.WHITE, 999, COL_BORDER, 1, 16, 6, true))
+	pill_center.add_child(status_pill)
+
+	var shb := HBoxContainer.new()
+	shb.add_theme_constant_override("separation", 10)
+	shb.alignment = BoxContainer.ALIGNMENT_CENTER
+	status_pill.add_child(shb)
+
+	_hud_turn_dot = ColorRect.new()
+	_hud_turn_dot.custom_minimum_size = Vector2(9, 9)
+	_hud_turn_dot.color = COL_CORAL
+	_hud_turn_dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	shb.add_child(_hud_turn_dot)
+
+	_hud_turn_lbl = _make_label("Your Turn", 13, COL_NAVY)
+	shb.add_child(_hud_turn_lbl)
+
+	_hud_dice_box = HBoxContainer.new()
+	_hud_dice_box.add_theme_constant_override("separation", 5)
+	shb.add_child(_hud_dice_box)
+
+	var pip_vb := VBoxContainer.new()
+	pip_vb.add_theme_constant_override("separation", -2)
+	_hud_pips_lbl = _make_label("Spaces to Win:  ● You 48  ·  ● AI 48", 11, COL_NAVY, true)
+	pip_vb.add_child(_hud_pips_lbl)
+	var pip_sub := _make_label("Lower = closer to winning", 9, COL_MUTED)
+	pip_vb.add_child(pip_sub)
+	shb.add_child(pip_vb)
+
+	# Instruction Banner Card with teal border & illustration thumbnail
+	var banner_center := CenterContainer.new()
+	banner_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tc_wrap.add_child(banner_center)
+
+	_hud_banner_panel = PanelContainer.new()
+	_hud_banner_panel.custom_minimum_size = Vector2(560, 0)
+	_hud_banner_panel.add_theme_stylebox_override("panel", _make_style(Color(0.95, 0.995, 0.99, 0.96), 14, COL_TEAL, 1, 14, 9, true))
+	banner_center.add_child(_hud_banner_panel)
+
+	var bhb := HBoxContainer.new()
+	bhb.add_theme_constant_override("separation", 12)
+	_hud_banner_panel.add_child(bhb)
+
+	_hud_banner_thumb = TextureRect.new()
+	_hud_banner_thumb.custom_minimum_size = Vector2(52, 34)
+	_hud_banner_thumb.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_hud_banner_thumb.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_hud_banner_thumb.visible = false
+	bhb.add_child(_hud_banner_thumb)
+
+	_hud_banner_lbl = _make_label("Click Roll Dice to begin your turn.", 12, COL_NAVY)
+	_hud_banner_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_hud_banner_lbl.custom_minimum_size = Vector2(460, 0)
+	_hud_banner_lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	bhb.add_child(_hud_banner_lbl)
+
+	# BOTTOM CENTER: 3 compact floating pill buttons (no bar!)
+	var bot_center := CenterContainer.new()
+	bot_center.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	bot_center.offset_top = -62
+	bot_center.offset_bottom = -16
+	bot_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hud_root.add_child(bot_center)
+
+	var bot_hb := HBoxContainer.new()
+	bot_hb.add_theme_constant_override("separation", 10)
+	bot_center.add_child(bot_hb)
+
+	_btn_roll = _make_button("Roll Dice", COL_CORAL, Color.WHITE, 14, 999, Color.TRANSPARENT, 0, 22, 10)
+	_btn_roll.pressed.connect(func(): roll_dice_requested.emit())
+	bot_hb.add_child(_btn_roll)
+
+	_btn_undo = _make_button("Undo", Color.WHITE, COL_NAVY, 13, 999, COL_BORDER, 1, 18, 10)
+	_btn_undo.pressed.connect(func(): undo_requested.emit())
+	bot_hb.add_child(_btn_undo)
+
+	_btn_hint = _make_button("Hint", COL_PURPLE, Color.WHITE, 13, 999, Color.TRANSPARENT, 0, 20, 10)
+	_btn_hint.pressed.connect(func(): hint_requested.emit())
+	bot_hb.add_child(_btn_hint)
+
+
+func _build_modal() -> void:
+	_modal_backdrop = Control.new()
+	_modal_backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_modal_backdrop.visible = false
+	add_child(_modal_backdrop)
+
+	var dim := ColorRect.new()
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.color = Color(0.92, 0.94, 0.97, 0.55)
+	_modal_backdrop.add_child(dim)
+
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_modal_backdrop.add_child(center)
+
+	var card := PanelContainer.new()
+	card.custom_minimum_size = Vector2(390, 0)
+	card.add_theme_stylebox_override("panel", _make_style(Color.WHITE, 24, Color(0.92, 0.94, 0.96), 1, 28, 24, true))
+	center.add_child(card)
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 10)
+	vb.alignment = BoxContainer.ALIGNMENT_CENTER
+	card.add_child(vb)
+
+	var tag_center := CenterContainer.new()
+	var tag_pill := PanelContainer.new()
+	tag_pill.add_theme_stylebox_override("panel", _make_style(Color.WHITE, 999, COL_TEAL, 1, 14, 4, false))
+	_modal_tag_lbl = _make_label("LESSON 1 OF 4", 10, COL_TEAL, true)
+	tag_pill.add_child(_modal_tag_lbl)
+	tag_center.add_child(tag_pill)
+	vb.add_child(tag_center)
+
+	_modal_image = TextureRect.new()
+	_modal_image.custom_minimum_size = Vector2(320, 125)
+	_modal_image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_modal_image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_modal_image.visible = false
+	vb.add_child(_modal_image)
+
+	_modal_title_lbl = _make_label("", 22, COL_NAVY)
+	_modal_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(_modal_title_lbl)
+
+	_modal_body_lbl = _make_label("", 13, COL_MUTED)
+	_modal_body_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_modal_body_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_modal_body_lbl.custom_minimum_size = Vector2(330, 0)
+	vb.add_child(_modal_body_lbl)
+
+	_modal_history_box = VBoxContainer.new()
+	_modal_history_box.add_theme_constant_override("separation", 6)
+	_modal_history_box.visible = false
+	vb.add_child(_modal_history_box)
+
+	var btn_center := CenterContainer.new()
+	vb.add_child(btn_center)
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 10)
+	btn_center.add_child(hb)
+
+	_modal_primary_btn = _make_button("Start Lesson", COL_CORAL, Color.WHITE, 13, 999, Color.TRANSPARENT, 0, 22, 9)
+	_modal_primary_btn.pressed.connect(func(): modal_primary_requested.emit())
+	hb.add_child(_modal_primary_btn)
+
+	_modal_secondary_btn = _make_button("Replay Lesson", Color.WHITE, COL_NAVY, 13, 999, COL_BORDER, 1, 18, 9)
+	_modal_secondary_btn.pressed.connect(func(): modal_secondary_requested.emit())
+	hb.add_child(_modal_secondary_btn)
+
+
+func _rebuild_dice_pills(remaining_dice: Array) -> void:
+	for c in _hud_dice_box.get_children():
+		c.queue_free()
+	if remaining_dice.is_empty():
+		var dash := PanelContainer.new()
+		dash.add_theme_stylebox_override("panel", _make_style(Color(0.95, 0.96, 0.98), 8, COL_BORDER, 1, 8, 2, false))
+		dash.add_child(_make_label("–", 12, COL_MUTED, true))
+		_hud_dice_box.add_child(dash)
+		return
+	for d in remaining_dice:
+		var chip := PanelContainer.new()
+		chip.add_theme_stylebox_override("panel", _make_style(Color(0.93, 0.97, 1.0), 8, COL_BLUE, 1, 8, 2, false))
+		chip.add_child(_make_label(str(d), 13, COL_BLUE, true))
+		_hud_dice_box.add_child(chip)
+
+
+func show_title(save: Dictionary, active_match, history: Array) -> void:
+	_title_panel.visible = true
+	_hud_root.visible = false
+	_modal_backdrop.visible = false
+
+	_title_badge_pill.visible = bool(save.get("victory_badge", false))
+	_title_continue_btn.visible = active_match != null
+	_title_learn_btn.text = "Learn to Play (4 Lessons)  ✓ Done" if bool(save.get("tutorial_completed", false)) else "Learn to Play (4 Lessons)"
+	_title_assist_btn.text = "Assist Indicators: ON" if bool(save.get("assist_indicators", true)) else "Assist Indicators: OFF"
+	_title_history_btn.text = "Match History (%d)" % history.size()
+
+	var highest := int(save.get("highest_unlocked_match", 1))
+	var completed: Array = save.get("completed_matches", [])
+	var base_labels := ["MATCH 1\nNovice", "MATCH 2\nIntermediate", "MATCH 3\nMaster"]
+	for i in range(3):
+		var m := i + 1
+		var b := _title_campaign_btns[i]
+		b.disabled = m > highest
+		b.text = ("✓ " if completed.has(m) else "") + base_labels[i]
+
+
+func show_hud() -> void:
+	_title_panel.visible = false
+	_hud_root.visible = true
+
+
+func update_hud(
+	mode_label: String,
+	p_pip: int,
+	_p_off: int,
+	a_pip: int,
+	_a_off: int,
+	remaining_dice: Array,
+	banner_text: String,
+	can_roll: bool,
+	can_hint: bool,
+	can_undo: bool,
+	_assist_on: bool,
+	sfx_muted: bool,
+	music_muted: bool,
+	is_player_turn: bool = true,
+	thumb_path: String = ""
+) -> void:
+	_hud_mode_lbl.text = mode_label
+	_hud_turn_dot.color = COL_CORAL if is_player_turn else COL_NAVY
+	_hud_turn_lbl.text = "Your Turn" if is_player_turn else "AI Turn"
+	_rebuild_dice_pills(remaining_dice)
+	_hud_pips_lbl.text = "Spaces to Win:  ● You %d  ·  ● AI %d" % [p_pip, a_pip]
+
+	_hud_banner_lbl.text = banner_text
+	if thumb_path != _current_banner_thumb_path:
+		_current_banner_thumb_path = thumb_path
+		if not thumb_path.is_empty() and ResourceLoader.exists(thumb_path):
+			_hud_banner_thumb.texture = load(thumb_path)
+			_hud_banner_thumb.visible = true
+		else:
+			_hud_banner_thumb.visible = false
+
+	_btn_roll.disabled = not can_roll
+	_btn_hint.disabled = not can_hint
+	_btn_undo.disabled = not can_undo
+	_btn_mute.text = "SFX Off" if sfx_muted else "SFX On"
+	_btn_music.text = "Music Off" if music_muted else "Music On"
+
+
+func show_modal(
+	subtitle: String,
+	title: String,
+	body: String,
+	primary_text: String,
+	secondary_text: String = "",
+	image_path: String = ""
+) -> void:
+	_modal_history_box.visible = false
+	_modal_tag_lbl.text = subtitle.to_upper()
+	_modal_title_lbl.text = title
+	_modal_body_lbl.text = body
+	_modal_body_lbl.visible = not body.is_empty()
+	_modal_primary_btn.text = primary_text
+	_modal_secondary_btn.text = secondary_text
+	_modal_secondary_btn.visible = not secondary_text.is_empty()
+
+	if not image_path.is_empty() and ResourceLoader.exists(image_path):
+		_modal_image.texture = load(image_path)
+		_modal_image.visible = true
+	else:
+		_modal_image.visible = false
+
+	_modal_backdrop.visible = true
+
+
+func show_history_modal(history: Array) -> void:
+	for c in _modal_history_box.get_children():
+		c.queue_free()
+
+	_modal_tag_lbl.text = "RECENT MATCHES"
+	_modal_title_lbl.text = "Match History"
+	_modal_image.visible = false
+
+	if history.is_empty():
+		_modal_body_lbl.text = "No completed matches yet. Finish a campaign match to record it here."
+		_modal_body_lbl.visible = true
+		_modal_history_box.visible = false
+	else:
+		_modal_body_lbl.visible = false
+		_modal_history_box.visible = true
+		var count := mini(history.size(), 8)
+		for i in range(count):
+			var h: Dictionary = history[i]
+			var row := _make_label(
+				"%s  |  vs %s  |  %d turns  |  Off %d-%d" % [
+					String(h.get("result", "loss")).to_upper(),
+					String(h.get("opponent_name", "AI")),
+					int(h.get("turn_count", 0)),
+					int(h.get("player_borne_off", 0)),
+					int(h.get("ai_borne_off", 0)),
+				],
+				12,
+				COL_CORAL if String(h.get("result", "")) == "win" else COL_NAVY,
+				true
+			)
+			_modal_history_box.add_child(row)
+
+	_modal_primary_btn.text = "Close"
+	_modal_secondary_btn.text = "Clear History" if not history.is_empty() else ""
+	_modal_secondary_btn.visible = not history.is_empty()
+	_modal_backdrop.visible = true
+
+
+func hide_modal() -> void:
+	_modal_backdrop.visible = false

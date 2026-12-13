@@ -1,0 +1,969 @@
+class_name Board3D
+extends Node3D
+
+signal board_clicked(hit_type: String, point: int)
+
+const POINT_PITCH := 1.06
+const BAR_HALF := 0.5
+const PLAY_HALF_Z := 5.1
+const TRAY_X := 7.98
+const CHECKER_RADIUS := 0.43
+const CHECKER_THICKNESS := 0.22
+
+# Calibrated minimalist palette matching the web screenshots under balanced lighting
+const COL_BG := Color(0.925, 0.941, 0.961)
+const COL_FRAME := Color(0.955, 0.960, 0.968)
+const COL_FLOOR := Color(0.915, 0.925, 0.938)
+const COL_HOME_FLOOR := Color(0.955, 0.905, 0.912)
+const COL_BAR := Color(0.865, 0.882, 0.905)
+const COL_TRAY := Color(0.895, 0.908, 0.925)
+const COL_POINT_TEAL := Color(0.22, 0.72, 0.67)
+const COL_POINT_AMBER := Color(0.93, 0.81, 0.34)
+const COL_CORAL := Color(0.93, 0.28, 0.39)
+const COL_CORAL_INNER := Color(0.96, 0.42, 0.50)
+const COL_NAVY := Color(0.11, 0.14, 0.20)
+const COL_NAVY_INNER := Color(0.18, 0.23, 0.31)
+const COL_SELECT := Color(0.145, 0.388, 0.922)
+const COL_DEST := Color(0.16, 0.56, 0.95)
+const COL_HINT := Color(0.545, 0.361, 0.965)
+const COL_CHEVRON := Color(0.76, 0.79, 0.83)
+const COL_PATH_CORAL := Color(0.95, 0.48, 0.55)
+
+var camera: Camera3D
+var _board_group: Node3D
+var _checkers_group: Node3D
+var _highlights_group: Node3D
+var _hint_group: Node3D
+var _home_highlight_group: Node3D
+var _movement_path_group: Node3D
+var _dice_group: Node3D
+
+var _player_checkers: Array[Node3D] = []
+var _ai_checkers: Array[Node3D] = []
+var _dice_nodes: Array[Node3D] = []
+var _dice_ready_rings: Array[MeshInstance3D] = []
+
+var _source_highlights: Dictionary = {}
+var _dest_highlights: Dictionary = {}
+var _selected_ring: MeshInstance3D
+var _hover_ring: MeshInstance3D
+var _bearoff_highlight: MeshInstance3D
+var _hint_rings: Array[MeshInstance3D] = []
+var _hint_beads: Array[MeshInstance3D] = []
+var _hint_start := Vector3.ZERO
+var _hint_control := Vector3.ZERO
+var _hint_end := Vector3.ZERO
+var _hint_active := false
+
+var _active_anims: Array[Dictionary] = []
+var _die_anims: Array = [null, null]
+
+var _time := 0.0
+var _title_mode := true
+var _dice_roll_ready := false
+var _show_assist := true
+var _selected_point: int = -999
+var _movable_sources: Dictionary = {}
+var _current_board: Dictionary = {}
+var _home_highlight_visible := false
+var _movement_path_visible := false
+
+var _base_cam_pos := Vector3(0.55, 18.2, 6.2)
+var _base_cam_target := Vector3(0.55, 0.0, 0.25)
+
+var _checker_mesh_cache: ArrayMesh = null
+
+
+func _ready() -> void:
+	_setup_environment_and_lights()
+	_setup_camera()
+
+	_board_group = Node3D.new()
+	_checkers_group = Node3D.new()
+	_highlights_group = Node3D.new()
+	_hint_group = Node3D.new()
+	_home_highlight_group = Node3D.new()
+	_movement_path_group = Node3D.new()
+	_dice_group = Node3D.new()
+
+	add_child(_board_group)
+	_board_group.add_child(_checkers_group)
+	_board_group.add_child(_highlights_group)
+	_board_group.add_child(_hint_group)
+	_board_group.add_child(_home_highlight_group)
+	_board_group.add_child(_movement_path_group)
+	_board_group.add_child(_dice_group)
+
+	_checker_mesh_cache = _build_lathe_checker_mesh()
+
+	_build_board_geometry()
+	_build_checkers_pool()
+	_build_dice()
+	_build_highlights()
+	_build_home_board_highlight()
+	_build_movement_path()
+
+
+func _setup_environment_and_lights() -> void:
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = COL_BG
+	# Balanced, soft studio lighting so white surfaces stay clean and colors stay rich
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.95, 0.96, 0.98)
+	env.ambient_light_energy = 0.58
+	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	env.tonemap_exposure = 0.95
+	var we := WorldEnvironment.new()
+	we.environment = env
+	add_child(we)
+
+	var key := DirectionalLight3D.new()
+	key.light_color = Color(1.0, 0.99, 0.98)
+	key.light_energy = 0.52
+	key.shadow_enabled = true
+	key.shadow_bias = 0.03
+	key.shadow_opacity = 0.35
+	key.position = Vector3(5.5, 19.0, 8.5)
+	key.look_at_from_position(key.position, Vector3.ZERO, Vector3.UP)
+	add_child(key)
+
+	var fill := DirectionalLight3D.new()
+	fill.light_color = Color(0.88, 0.94, 1.0)
+	fill.light_energy = 0.16
+	fill.shadow_enabled = false
+	fill.position = Vector3(-9.0, 10.0, -7.0)
+	fill.look_at_from_position(fill.position, Vector3.ZERO, Vector3.UP)
+	add_child(fill)
+
+
+func _setup_camera() -> void:
+	camera = Camera3D.new()
+	camera.fov = 38.0
+	camera.near = 0.5
+	camera.far = 100.0
+	camera.position = _base_cam_pos
+	add_child(camera)
+	camera.look_at(_base_cam_target, Vector3.UP)
+
+
+static func get_point_x(point: int) -> float:
+	if point >= 13 and point <= 18:
+		var col := point - 13
+		return -BAR_HALF - (5.5 - col) * POINT_PITCH
+	if point >= 19 and point <= 24:
+		var col := point - 19
+		return BAR_HALF + (col + 0.5) * POINT_PITCH
+	if point >= 7 and point <= 12:
+		var col := 12 - point
+		return -BAR_HALF - (5.5 - col) * POINT_PITCH
+	var col := 6 - point
+	return BAR_HALF + (col + 0.5) * POINT_PITCH
+
+
+static func is_top_point(point: int) -> bool:
+	return point >= 13 and point <= 24
+
+
+func _get_checker_slot(point: int, stack_index: int) -> Dictionary:
+	var x := get_point_x(point)
+	var top := is_top_point(point)
+	var layer := stack_index / 5
+	var pos_in_layer := stack_index % 5
+	var dir := 1.0 if top else -1.0
+	var base_z := (-PLAY_HALF_Z + 0.52) if top else (PLAY_HALF_Z - 0.52)
+	var z := base_z + dir * (float(pos_in_layer) * 0.84 + float(layer) * 0.14)
+	var y := 0.06 + CHECKER_THICKNESS * 0.5 + float(layer) * (CHECKER_THICKNESS + 0.015)
+	return {"pos": Vector3(x, y, z), "rot": Vector3.ZERO}
+
+
+func _get_bar_slot(player: int, stack_index: int) -> Dictionary:
+	var layer := stack_index / 4
+	var idx := stack_index % 4
+	var dir := 1.0 if player == BackgammonRules.PLAYER_HUMAN else -1.0
+	var z := dir * (0.85 + float(idx) * 0.92)
+	var y := 0.24 + CHECKER_THICKNESS * 0.5 + float(layer) * (CHECKER_THICKNESS + 0.015)
+	return {"pos": Vector3(0.0, y, z), "rot": Vector3.ZERO}
+
+
+func _get_bearoff_slot(player: int, index: int) -> Dictionary:
+	var dir := -1.0 if player == BackgammonRules.PLAYER_HUMAN else 1.0
+	var start_z := (PLAY_HALF_Z - 0.35) if player == BackgammonRules.PLAYER_HUMAN else (-PLAY_HALF_Z + 0.35)
+	var z := start_z + dir * (float(index) * 0.265)
+	var y := 0.08 + CHECKER_RADIUS
+	return {"pos": Vector3(TRAY_X, y, z), "rot": Vector3(PI * 0.5, 0.0, 0.0)}
+
+
+func _make_std_mat(color: Color, roughness: float = 0.72, metallic: float = 0.0) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = color
+	m.roughness = roughness
+	m.metallic = metallic
+	m.specular_mode = BaseMaterial3D.SPECULAR_SCHLICK_GGX
+	return m
+
+
+func _make_unshaded_mat(color: Color, alpha: float = 1.0) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_color = Color(color.r, color.g, color.b, alpha)
+	if alpha < 1.0:
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.no_depth_test = false
+	return m
+
+
+func _add_box(parent: Node3D, size: Vector3, pos: Vector3, mat: Material, cast_shadow: bool = true) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = size
+	mi.mesh = bm
+	mi.material_override = mat
+	mi.position = pos
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	return mi
+
+
+func _add_hitbox(size: Vector3, pos: Vector3, hit_type: String, point: int) -> void:
+	var body := StaticBody3D.new()
+	body.position = pos
+	body.set_meta("hit_type", hit_type)
+	body.set_meta("point", point)
+	var cs := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = size
+	cs.shape = shape
+	body.add_child(cs)
+	_board_group.add_child(body)
+
+
+func _create_triangle_mesh(half_base: float, tri_len: float, thickness: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var a0 := Vector3(-half_base, 0.0, 0.0)
+	var b0 := Vector3(half_base, 0.0, 0.0)
+	var c0 := Vector3(0.0, 0.0, tri_len)
+	var a1 := Vector3(-half_base, thickness, 0.0)
+	var b1 := Vector3(half_base, thickness, 0.0)
+	var c1 := Vector3(0.0, thickness, tri_len)
+
+	# Top face (+Y)
+	st.add_vertex(a1)
+	st.add_vertex(b1)
+	st.add_vertex(c1)
+	# Side faces
+	st.add_vertex(a0); st.add_vertex(a1); st.add_vertex(b1)
+	st.add_vertex(a0); st.add_vertex(b1); st.add_vertex(b0)
+	st.add_vertex(b0); st.add_vertex(b1); st.add_vertex(c1)
+	st.add_vertex(b0); st.add_vertex(c1); st.add_vertex(c0)
+	st.add_vertex(c0); st.add_vertex(c1); st.add_vertex(a1)
+	st.add_vertex(c0); st.add_vertex(a1); st.add_vertex(a0)
+
+	st.generate_normals()
+	return st.commit()
+
+
+## Builds a beveled minimalist checker body matching the web LatheGeometry profile.
+func _build_lathe_checker_mesh() -> ArrayMesh:
+	var r := CHECKER_RADIUS
+	var h := CHECKER_THICKNESS * 0.5
+	var profile: Array[Vector2] = [
+		Vector2(0.001, -h),
+		Vector2(r - 0.04, -h),
+		Vector2(r, -h + 0.04),
+		Vector2(r, h - 0.04),
+		Vector2(r - 0.04, h),
+		Vector2(r * 0.67, h),
+		Vector2(r * 0.62, h - 0.032),
+		Vector2(0.001, h - 0.032),
+	]
+	var segs := 36
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+
+	for i in range(profile.size() - 1):
+		var p0 := profile[i]
+		var p1 := profile[i + 1]
+		for s in range(segs):
+			var a0 := (float(s) / float(segs)) * TAU
+			var a1 := (float(s + 1) / float(segs)) * TAU
+			var v00 := Vector3(cos(a0) * p0.x, p0.y, sin(a0) * p0.x)
+			var v01 := Vector3(cos(a1) * p0.x, p0.y, sin(a1) * p0.x)
+			var v10 := Vector3(cos(a0) * p1.x, p1.y, sin(a0) * p1.x)
+			var v11 := Vector3(cos(a1) * p1.x, p1.y, sin(a1) * p1.x)
+			# Outward-facing winding
+			st.add_vertex(v00)
+			st.add_vertex(v10)
+			st.add_vertex(v11)
+			st.add_vertex(v00)
+			st.add_vertex(v11)
+			st.add_vertex(v01)
+
+	st.generate_normals()
+	return st.commit()
+
+
+func _build_board_geometry() -> void:
+	var frame_mat := _make_std_mat(COL_FRAME, 0.72, 0.0)
+	var floor_mat := _make_std_mat(COL_FLOOR, 0.85, 0.0)
+	var home_floor_mat := _make_std_mat(COL_HOME_FLOOR, 0.85, 0.0)
+	var bar_mat := _make_std_mat(COL_BAR, 0.78, 0.0)
+	var tray_mat := _make_std_mat(COL_TRAY, 0.82, 0.0)
+
+	var play_half_w := BAR_HALF + 6.0 * POINT_PITCH
+	var total_left := -play_half_w - 0.45
+	var total_right := TRAY_X + 0.72 + 0.42
+	var total_w := total_right - total_left
+	var center_x := (total_left + total_right) * 0.5
+	var total_d := PLAY_HALF_Z * 2.0 + 0.9
+
+	_add_box(_board_group, Vector3(total_w, 0.46, total_d), Vector3(center_x, -0.23, 0.0), frame_mat)
+	_add_box(_board_group, Vector3(play_half_w * 2.0, 0.06, PLAY_HALF_Z * 2.0), Vector3(0.0, 0.03, 0.0), floor_mat, false)
+
+	var home_w := 6.0 * POINT_PITCH
+	_add_box(_board_group, Vector3(home_w, 0.064, PLAY_HALF_Z), Vector3(BAR_HALF + home_w * 0.5, 0.031, PLAY_HALF_Z * 0.5), home_floor_mat, false)
+
+	var rail_h := 0.42
+	var rail_t := 0.42
+	_add_box(_board_group, Vector3(total_w, rail_h, rail_t), Vector3(center_x, rail_h * 0.5, -PLAY_HALF_Z - rail_t * 0.5), frame_mat)
+	_add_box(_board_group, Vector3(total_w, rail_h, rail_t), Vector3(center_x, rail_h * 0.5, PLAY_HALF_Z + rail_t * 0.5), frame_mat)
+	_add_box(_board_group, Vector3(rail_t, rail_h, total_d), Vector3(-play_half_w - rail_t * 0.5, rail_h * 0.5, 0.0), frame_mat)
+	_add_box(_board_group, Vector3(rail_t, rail_h, total_d), Vector3(total_right - rail_t * 0.5, rail_h * 0.5, 0.0), frame_mat)
+
+	_add_box(_board_group, Vector3(0.36, rail_h, PLAY_HALF_Z * 2.0), Vector3(play_half_w + 0.18, rail_h * 0.5, 0.0), frame_mat)
+	_add_box(_board_group, Vector3(1.42, 0.08, PLAY_HALF_Z * 2.0), Vector3(TRAY_X, 0.04, 0.0), tray_mat, false)
+	_add_box(_board_group, Vector3(1.42, 0.28, 0.22), Vector3(TRAY_X, 0.14, 0.0), frame_mat)
+	_add_box(_board_group, Vector3(BAR_HALF * 2.0, 0.24, PLAY_HALF_Z * 2.0), Vector3(0.0, 0.12, 0.0), bar_mat)
+
+	_add_hitbox(Vector3(BAR_HALF * 2.0 + 0.2, 0.9, PLAY_HALF_Z), Vector3(0.0, 0.45, PLAY_HALF_Z * 0.5), "bar", BackgammonRules.PLAYER_BAR)
+	_add_hitbox(Vector3(1.6, 1.0, PLAY_HALF_Z), Vector3(TRAY_X, 0.5, PLAY_HALF_Z * 0.5), "bearoff", BackgammonRules.PLAYER_OFF)
+
+	var tri_mesh := _create_triangle_mesh(0.47, 4.18, 0.045)
+	var teal_mat := _make_std_mat(COL_POINT_TEAL, 0.72, 0.0)
+	var amber_mat := _make_std_mat(COL_POINT_AMBER, 0.72, 0.0)
+
+	for pt in range(1, 25):
+		var x := get_point_x(pt)
+		var top := is_top_point(pt)
+		var tri := MeshInstance3D.new()
+		tri.mesh = tri_mesh
+		tri.material_override = teal_mat if (pt % 2 == 0) else amber_mat
+		tri.position = Vector3(x, 0.055, (-PLAY_HALF_Z + 0.02) if top else (PLAY_HALF_Z - 0.02))
+		if not top:
+			tri.rotation.y = PI
+		tri.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_board_group.add_child(tri)
+
+		var hit_z := (-PLAY_HALF_Z + 2.35) if top else (PLAY_HALF_Z - 2.35)
+		_add_hitbox(Vector3(POINT_PITCH * 0.96, 1.0, 4.65), Vector3(x, 0.5, hit_z), "point", pt)
+
+	# Subtle directional chevrons along center aisle
+	var chev_mat := _make_std_mat(COL_CHEVRON, 0.8, 0.0)
+	var chev_mesh := _create_triangle_mesh(0.14, 0.34, 0.014)
+	for cx in [-4.2, -2.4, 2.4, 4.2]:
+		var cb := MeshInstance3D.new()
+		cb.mesh = chev_mesh
+		cb.material_override = chev_mat
+		cb.position = Vector3(cx, 0.062, 0.42)
+		cb.rotation.y = PI * 0.5
+		cb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_board_group.add_child(cb)
+
+		var ct := MeshInstance3D.new()
+		ct.mesh = chev_mesh
+		ct.material_override = chev_mat
+		ct.position = Vector3(cx, 0.062, -0.42)
+		ct.rotation.y = -PI * 0.5
+		ct.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_board_group.add_child(ct)
+
+
+func _create_checker_node(outer_color: Color, inner_color: Color) -> Node3D:
+	var g := Node3D.new()
+
+	var body := MeshInstance3D.new()
+	body.mesh = _checker_mesh_cache
+	body.material_override = _make_std_mat(outer_color, 0.48, 0.02)
+	body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	g.add_child(body)
+
+	# Recessed flat inner cap for tactile ring contrast
+	var cap := MeshInstance3D.new()
+	var cap_m := CylinderMesh.new()
+	cap_m.top_radius = CHECKER_RADIUS * 0.60
+	cap_m.bottom_radius = CHECKER_RADIUS * 0.60
+	cap_m.height = 0.014
+	cap_m.radial_segments = 28
+	cap.mesh = cap_m
+	cap.material_override = _make_std_mat(inner_color, 0.56, 0.0)
+	cap.position.y = CHECKER_THICKNESS * 0.5 - 0.032
+	cap.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	g.add_child(cap)
+
+	return g
+
+
+func _build_checkers_pool() -> void:
+	for _i in range(15):
+		var pc := _create_checker_node(COL_CORAL, COL_CORAL_INNER)
+		_checkers_group.add_child(pc)
+		_player_checkers.append(pc)
+
+		var ac := _create_checker_node(COL_NAVY, COL_NAVY_INNER)
+		_checkers_group.add_child(ac)
+		_ai_checkers.append(ac)
+
+
+func _create_die_node() -> Node3D:
+	var g := Node3D.new()
+	var s := 0.58
+	var body := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(s, s, s)
+	body.mesh = bm
+	body.material_override = _make_std_mat(Color(0.97, 0.98, 0.99), 0.35, 0.0)
+	body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	g.add_child(body)
+
+	var pip_mat := _make_std_mat(COL_NAVY, 0.4, 0.0)
+	var pip_mesh := SphereMesh.new()
+	pip_mesh.radius = 0.055
+	pip_mesh.height = 0.06
+	var d := 0.145
+	var h := s * 0.5 - 0.005
+
+	var add_pip := func(pos: Vector3):
+		var p := MeshInstance3D.new()
+		p.mesh = pip_mesh
+		p.material_override = pip_mat
+		p.position = pos
+		p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		g.add_child(p)
+
+	add_pip.call(Vector3(0, h, 0))
+	for px in [-d, d]:
+		for pz in [-d, 0.0, d]:
+			add_pip.call(Vector3(px, -h, pz))
+	add_pip.call(Vector3(-d, -d, h))
+	add_pip.call(Vector3(d, d, h))
+	for px in [-d, d]:
+		for py in [-d, d]:
+			add_pip.call(Vector3(px, py, -h))
+	add_pip.call(Vector3(0, 0, -h))
+	add_pip.call(Vector3(h, -d, -d))
+	add_pip.call(Vector3(h, 0, 0))
+	add_pip.call(Vector3(h, d, d))
+	for py in [-d, d]:
+		for pz in [-d, d]:
+			add_pip.call(Vector3(-h, py, pz))
+
+	return g
+
+
+func _get_die_top_quat(value: int, yaw: float = 0.0) -> Quaternion:
+	var euler := Vector3.ZERO
+	match value:
+		1: euler = Vector3.ZERO
+		6: euler = Vector3(PI, 0.0, 0.0)
+		2: euler = Vector3(-PI * 0.5, 0.0, 0.0)
+		5: euler = Vector3(PI * 0.5, 0.0, 0.0)
+		3: euler = Vector3(0.0, 0.0, PI * 0.5)
+		4: euler = Vector3(0.0, 0.0, -PI * 0.5)
+	var q_face := Quaternion.from_euler(euler)
+	var q_yaw := Quaternion(Vector3.UP, yaw)
+	return q_yaw * q_face
+
+
+func _build_dice() -> void:
+	for i in range(2):
+		var d := _create_die_node()
+		var rest_x := 3.0 + float(i) * 1.15
+		d.position = Vector3(rest_x, 0.35, 0.0)
+		d.quaternion = _get_die_top_quat(1 if i == 0 else 6, 0.12 if i == 0 else -0.15)
+		_dice_group.add_child(d)
+		_dice_nodes.append(d)
+
+		var ring := _create_ring(0.46, 0.54, COL_DEST, 0.85)
+		ring.position = Vector3(rest_x, 0.075, 0.0)
+		ring.visible = false
+		_highlights_group.add_child(ring)
+		_dice_ready_rings.append(ring)
+
+	_add_hitbox(Vector3(2.8, 1.0, 1.8), Vector3(3.57, 0.5, 0.0), "dice", -1)
+
+
+func _create_ring(inner_r: float, outer_r: float, color: Color, alpha: float) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = inner_r
+	tm.outer_radius = outer_r
+	tm.rings = 32
+	tm.ring_segments = 12
+	mi.mesh = tm
+	mi.scale = Vector3(1.0, 0.18, 1.0)
+	mi.material_override = _make_unshaded_mat(color, alpha)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi
+
+
+func _build_highlights() -> void:
+	for pt in range(1, 26):
+		var pos: Vector3
+		if pt == BackgammonRules.PLAYER_BAR:
+			pos = Vector3(0.0, 0.255, 0.85)
+		else:
+			var top := is_top_point(pt)
+			pos = Vector3(get_point_x(pt), 0.105, (-PLAY_HALF_Z + 0.58) if top else (PLAY_HALF_Z - 0.58))
+
+		var sr := _create_ring(0.42, 0.50, COL_DEST, 0.85)
+		sr.position = pos
+		sr.visible = false
+		_highlights_group.add_child(sr)
+		_source_highlights[pt] = sr
+
+		if pt <= 24:
+			var dr := _create_ring(0.36, 0.49, COL_DEST, 0.92)
+			dr.position = pos + Vector3(0.0, 0.02, 0.0)
+			dr.visible = false
+			_highlights_group.add_child(dr)
+			_dest_highlights[pt] = dr
+
+	_selected_ring = _create_ring(0.44, 0.53, COL_SELECT, 0.98)
+	_selected_ring.visible = false
+	_highlights_group.add_child(_selected_ring)
+
+	_hover_ring = _create_ring(0.46, 0.55, COL_DEST, 0.72)
+	_hover_ring.visible = false
+	_highlights_group.add_child(_hover_ring)
+
+	_bearoff_highlight = _add_box(
+		_highlights_group,
+		Vector3(1.42, 0.12, PLAY_HALF_Z),
+		Vector3(TRAY_X, 0.09, PLAY_HALF_Z * 0.5),
+		_make_unshaded_mat(COL_DEST, 0.35),
+		false
+	)
+	_bearoff_highlight.visible = false
+
+	for _i in range(2):
+		var hr := _create_ring(0.45, 0.55, COL_DEST, 0.95)
+		hr.visible = false
+		_hint_group.add_child(hr)
+		_hint_rings.append(hr)
+
+	var bead_mesh := SphereMesh.new()
+	bead_mesh.radius = 0.115
+	bead_mesh.height = 0.23
+	var bead_mat := _make_unshaded_mat(COL_DEST, 0.96)
+	for _i in range(8):
+		var b := MeshInstance3D.new()
+		b.mesh = bead_mesh
+		b.material_override = bead_mat
+		b.visible = false
+		b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_hint_group.add_child(b)
+		_hint_beads.append(b)
+
+
+func _build_home_board_highlight() -> void:
+	var home_w := 6.0 * POINT_PITCH
+	var cx := BAR_HALF + home_w * 0.5
+	var cz := PLAY_HALF_Z * 0.5
+	var border_mat := _make_unshaded_mat(COL_PATH_CORAL, 0.92)
+	var t := 0.14
+	_add_box(_home_highlight_group, Vector3(home_w, 0.03, t), Vector3(cx, 0.08, 0.04), border_mat, false)
+	_add_box(_home_highlight_group, Vector3(home_w, 0.03, t), Vector3(cx, 0.08, PLAY_HALF_Z - 0.04), border_mat, false)
+	_add_box(_home_highlight_group, Vector3(t, 0.03, PLAY_HALF_Z), Vector3(BAR_HALF + 0.04, 0.08, cz), border_mat, false)
+	_add_box(_home_highlight_group, Vector3(t, 0.03, PLAY_HALF_Z), Vector3(BAR_HALF + home_w - 0.04, 0.08, cz), border_mat, false)
+
+	var tint := _make_unshaded_mat(COL_CORAL, 0.08)
+	_add_box(_home_highlight_group, Vector3(home_w - 0.2, 0.015, PLAY_HALF_Z - 0.2), Vector3(cx, 0.072, cz), tint, false)
+
+	# Small raised "HOME BOARD" label tag centered on the bottom rail edge
+	var label := Label3D.new()
+	label.text = "● HOME BOARD"
+	label.font_size = 28
+	label.pixel_size = 0.009
+	label.modulate = Color.WHITE
+	label.position = Vector3(cx, 0.26, PLAY_HALF_Z + 0.20)
+	label.rotation_degrees = Vector3(-68, 0, 0)
+	label.no_depth_test = true
+	_home_highlight_group.add_child(label)
+
+	var pill := _add_box(_home_highlight_group, Vector3(1.8, 0.08, 0.42), Vector3(cx, 0.22, PLAY_HALF_Z + 0.20), _make_unshaded_mat(COL_CORAL, 0.96), false)
+	pill.rotation_degrees = Vector3(22, 0, 0)
+
+	_home_highlight_group.visible = false
+
+
+## Builds the coral counter-clockwise tutorial movement path with arrowheads (matching Lesson 1 screenshot).
+func _build_movement_path() -> void:
+	var mat := _make_unshaded_mat(COL_PATH_CORAL, 0.88)
+	var y := 0.145
+	var z_top := -1.85
+	var z_bot := 1.85
+	var x_right := 5.6
+	var x_left := -4.6
+	var r := (z_bot - z_top) * 0.5
+
+	# Start dot (top-right)
+	var dot := MeshInstance3D.new()
+	var dm := CylinderMesh.new()
+	dm.top_radius = 0.14
+	dm.bottom_radius = 0.14
+	dm.height = 0.04
+	dot.mesh = dm
+	dot.material_override = mat
+	dot.position = Vector3(x_right, y, z_top)
+	dot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_movement_path_group.add_child(dot)
+
+	# Top straight ribbon (right -> left)
+	_add_box(_movement_path_group, Vector3(x_right - x_left, 0.02, 0.12), Vector3((x_right + x_left) * 0.5, y, z_top), mat, false)
+	# Bottom straight ribbon (left -> right)
+	_add_box(_movement_path_group, Vector3(x_right - x_left, 0.02, 0.12), Vector3((x_right + x_left) * 0.5, y, z_bot), mat, false)
+
+	# Smooth U-turn arc on the left side
+	var segs := 18
+	for i in range(segs):
+		var a0 := -PI * 0.5 - (float(i) / float(segs)) * PI
+		var a1 := -PI * 0.5 - (float(i + 1) / float(segs)) * PI
+		var p0 := Vector3(x_left + cos(a0) * r, y, sin(a0) * r)
+		var p1 := Vector3(x_left + cos(a1) * r, y, sin(a1) * r)
+		var mid := (p0 + p1) * 0.5
+		var seg_len := p0.distance_to(p1) + 0.04
+		var b := _add_box(_movement_path_group, Vector3(seg_len, 0.02, 0.12), mid, mat, false)
+		b.rotation.y = -atan2(p1.z - p0.z, p1.x - p0.x)
+
+	# Arrowheads along the path
+	var chev_mesh := _create_triangle_mesh(0.22, 0.42, 0.025)
+	for ax in [3.5, 1.5, -1.0, -3.2]:
+		var at := MeshInstance3D.new()
+		at.mesh = chev_mesh
+		at.material_override = mat
+		at.position = Vector3(ax, y, z_top)
+		at.rotation.y = -PI * 0.5
+		at.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_movement_path_group.add_child(at)
+
+	for ax in [-3.2, -1.0, 1.5, 3.5, 5.75]:
+		var ab := MeshInstance3D.new()
+		ab.mesh = chev_mesh
+		ab.material_override = mat
+		ab.position = Vector3(ax, y, z_bot)
+		ab.rotation.y = PI * 0.5
+		ab.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_movement_path_group.add_child(ab)
+
+	_movement_path_group.visible = false
+
+
+func set_title_mode(enabled: bool) -> void:
+	_title_mode = enabled
+
+
+func set_home_board_highlight(enabled: bool) -> void:
+	_home_highlight_visible = enabled
+	_home_highlight_group.visible = enabled
+
+
+func set_movement_path_visible(enabled: bool) -> void:
+	_movement_path_visible = enabled
+	_movement_path_group.visible = enabled
+
+
+func set_dice_roll_ready(ready: bool) -> void:
+	_dice_roll_ready = ready
+	for r in _dice_ready_rings:
+		r.visible = ready
+
+
+func set_assist_indicators(enabled: bool) -> void:
+	_show_assist = enabled
+	if not enabled:
+		for k in _source_highlights.keys():
+			_source_highlights[k].visible = false
+
+
+func sync_board(board: Dictionary, animate: bool = false) -> void:
+	_current_board = BackgammonRules.clone_board(board)
+	var p_idx := 0
+	var a_idx := 0
+	var pts: Array = board["points"]
+
+	for pt in range(1, 25):
+		var v := int(pts[pt])
+		if v > 0:
+			for s in range(v):
+				if p_idx >= _player_checkers.size():
+					break
+				_place_checker(_player_checkers[p_idx], _get_checker_slot(pt, s), animate, 0.0)
+				p_idx += 1
+		elif v < 0:
+			for s in range(-v):
+				if a_idx >= _ai_checkers.size():
+					break
+				_place_checker(_ai_checkers[a_idx], _get_checker_slot(pt, s), animate, 0.0)
+				a_idx += 1
+
+	for s in range(int(board["bar_player"])):
+		if p_idx >= _player_checkers.size():
+			break
+		_place_checker(_player_checkers[p_idx], _get_bar_slot(BackgammonRules.PLAYER_HUMAN, s), animate, 0.0)
+		p_idx += 1
+
+	for s in range(int(board["bar_ai"])):
+		if a_idx >= _ai_checkers.size():
+			break
+		_place_checker(_ai_checkers[a_idx], _get_bar_slot(BackgammonRules.PLAYER_AI, s), animate, 0.0)
+		a_idx += 1
+
+	for s in range(int(board["off_player"])):
+		if p_idx >= _player_checkers.size():
+			break
+		_place_checker(_player_checkers[p_idx], _get_bearoff_slot(BackgammonRules.PLAYER_HUMAN, s), animate, 0.0)
+		p_idx += 1
+
+	for s in range(int(board["off_ai"])):
+		if a_idx >= _ai_checkers.size():
+			break
+		_place_checker(_ai_checkers[a_idx], _get_bearoff_slot(BackgammonRules.PLAYER_AI, s), animate, 0.0)
+		a_idx += 1
+
+	while p_idx < _player_checkers.size():
+		_player_checkers[p_idx].visible = false
+		p_idx += 1
+	while a_idx < _ai_checkers.size():
+		_ai_checkers[a_idx].visible = false
+		a_idx += 1
+
+
+func _place_checker(node: Node3D, slot: Dictionary, animate: bool, delay: float) -> void:
+	node.visible = true
+	var target_pos: Vector3 = slot["pos"]
+	var target_rot: Vector3 = slot["rot"]
+	if not animate or node.position.distance_to(target_pos) < 0.05:
+		node.position = target_pos
+		node.rotation = target_rot
+		return
+	var dist := node.position.distance_to(target_pos)
+	_active_anims.append({
+		"node": node,
+		"start": node.position,
+		"end": target_pos,
+		"start_rot": node.rotation,
+		"end_rot": target_rot,
+		"elapsed": -delay,
+		"duration": clampf(0.24 + dist * 0.02, 0.26, 0.44),
+		"arc_height": clampf(0.9 + dist * 0.14, 1.0, 2.5),
+	})
+
+
+func set_dice_values(d1: int, d2: int, animate: bool = true) -> void:
+	var vals := [d1, d2]
+	var rest_xs := [3.0, 4.15]
+	for i in range(2):
+		var die := _dice_nodes[i]
+		var end_pos := Vector3(rest_xs[i] + randf_range(-0.18, 0.18), 0.35, randf_range(-0.35, 0.35))
+		var end_quat := _get_die_top_quat(vals[i], randf_range(-0.35, 0.35))
+		if not animate:
+			die.position = end_pos
+			die.quaternion = end_quat
+			_die_anims[i] = null
+		else:
+			var start_pos := Vector3(rest_xs[i] - 1.8, 2.2, 0.2)
+			die.position = start_pos
+			_die_anims[i] = {
+				"start_pos": start_pos,
+				"end_pos": end_pos,
+				"start_quat": die.quaternion,
+				"end_quat": end_quat,
+				"spin_axis": Vector3(randf_range(0.5, 1.0), randf_range(0.2, 0.8), randf_range(0.3, 1.0)).normalized(),
+				"spin_turns": 2.0 + float(i) * 0.5,
+				"elapsed": 0.0,
+				"duration": 0.52 + float(i) * 0.08,
+			}
+
+
+func update_highlights(selected_point: int, legal_moves: Array, hint_move: Dictionary = {}) -> void:
+	_selected_point = selected_point
+	_movable_sources.clear()
+	for m in legal_moves:
+		_movable_sources[int(m["from"])] = true
+
+	for pt in _source_highlights.keys():
+		var sr: MeshInstance3D = _source_highlights[pt]
+		sr.visible = _show_assist and _movable_sources.has(pt) and pt != selected_point
+
+	for pt in _dest_highlights.keys():
+		_dest_highlights[pt].visible = false
+	_bearoff_highlight.visible = false
+
+	if selected_point >= 0:
+		if selected_point == BackgammonRules.PLAYER_BAR:
+			_selected_ring.position = Vector3(0.0, 0.27, 0.85)
+		else:
+			var top := is_top_point(selected_point)
+			_selected_ring.position = Vector3(get_point_x(selected_point), 0.125, (-PLAY_HALF_Z + 0.58) if top else (PLAY_HALF_Z - 0.58))
+		_selected_ring.visible = true
+
+		for m in legal_moves:
+			if int(m["from"]) != selected_point:
+				continue
+			if bool(m["is_bear_off"]):
+				_bearoff_highlight.visible = true
+			else:
+				var to_pt := int(m["to"])
+				if _dest_highlights.has(to_pt):
+					_dest_highlights[to_pt].visible = true
+	else:
+		_selected_ring.visible = false
+
+	if not hint_move.is_empty():
+		_show_hint_arc(hint_move)
+	else:
+		_clear_hint_arc()
+
+
+func _point_anchor_pos(pt: int, is_bearoff: bool = false) -> Vector3:
+	if is_bearoff or pt == BackgammonRules.PLAYER_OFF:
+		return Vector3(TRAY_X, 0.5, PLAY_HALF_Z * 0.5)
+	if pt == BackgammonRules.PLAYER_BAR:
+		return Vector3(0.0, 0.45, 0.85)
+	var top := is_top_point(pt)
+	return Vector3(get_point_x(pt), 0.22, (-PLAY_HALF_Z + 0.85) if top else (PLAY_HALF_Z - 0.85))
+
+
+func _show_hint_arc(move: Dictionary) -> void:
+	_hint_active = true
+	var from_pt := int(move["from"])
+	var to_pt := int(move["to"])
+	var bearoff := bool(move["is_bear_off"])
+	_hint_start = _point_anchor_pos(from_pt, false)
+	_hint_end = _point_anchor_pos(to_pt, bearoff)
+	_hint_control = (_hint_start + _hint_end) * 0.5 + Vector3(0.0, 2.4, 0.0)
+
+	_hint_rings[0].position = _hint_start
+	_hint_rings[0].visible = true
+	_hint_rings[1].position = _hint_end
+	_hint_rings[1].visible = true
+	for b in _hint_beads:
+		b.visible = true
+
+
+func _clear_hint_arc() -> void:
+	_hint_active = false
+	for r in _hint_rings:
+		r.visible = false
+	for b in _hint_beads:
+		b.visible = false
+
+
+func _process(delta: float) -> void:
+	_time += delta
+
+	if _title_mode:
+		var sway := sin(_time * 0.35) * 1.15
+		camera.position = _base_cam_pos + Vector3(sway, 0.0, cos(_time * 0.25) * 0.4)
+		camera.look_at(_base_cam_target, Vector3.UP)
+	else:
+		camera.position = camera.position.lerp(_base_cam_pos, clampf(delta * 5.0, 0.0, 1.0))
+		camera.look_at(_base_cam_target, Vector3.UP)
+
+	var pulse := 1.0 + sin(_time * 4.5) * 0.07
+	for pt in _source_highlights.keys():
+		var sr: MeshInstance3D = _source_highlights[pt]
+		if sr.visible:
+			sr.scale = Vector3(pulse, 0.18, pulse)
+	for pt in _dest_highlights.keys():
+		var dr: MeshInstance3D = _dest_highlights[pt]
+		if dr.visible:
+			dr.scale = Vector3(pulse, 0.18, pulse)
+	if _dice_roll_ready:
+		for r in _dice_ready_rings:
+			r.scale = Vector3(pulse, 0.18, pulse)
+
+	if _hint_active:
+		var n := _hint_beads.size()
+		for i in range(n):
+			var t := fmod(_time * 0.55 + float(i) / float(n), 1.0)
+			var u := 1.0 - t
+			_hint_beads[i].position = u * u * _hint_start + 2.0 * u * t * _hint_control + t * t * _hint_end
+
+	var remaining: Array[Dictionary] = []
+	for a in _active_anims:
+		a["elapsed"] = float(a["elapsed"]) + delta
+		var elapsed := float(a["elapsed"])
+		if elapsed < 0.0:
+			remaining.append(a)
+			continue
+		var dur := float(a["duration"])
+		var t := clampf(elapsed / dur, 0.0, 1.0)
+		var ease_t := 1.0 - pow(1.0 - t, 3.0)
+		var node: Node3D = a["node"]
+		var pos: Vector3 = (a["start"] as Vector3).lerp(a["end"], ease_t)
+		pos.y += sin(t * PI) * float(a["arc_height"])
+		node.position = pos
+		node.rotation = (a["start_rot"] as Vector3).lerp(a["end_rot"], ease_t)
+		if t < 1.0:
+			remaining.append(a)
+	_active_anims = remaining
+
+	for i in range(2):
+		var da = _die_anims[i]
+		if da == null:
+			continue
+		da["elapsed"] = float(da["elapsed"]) + delta
+		var t := clampf(float(da["elapsed"]) / float(da["duration"]), 0.0, 1.0)
+		var ease_t := 1.0 - pow(1.0 - t, 3.0)
+		var die := _dice_nodes[i]
+		var pos: Vector3 = (da["start_pos"] as Vector3).lerp(da["end_pos"], ease_t)
+		if t < 0.72:
+			var bt := t / 0.72
+			pos.y += abs(sin(bt * PI * 2.0)) * (1.0 - bt * 0.6) * 0.85
+		die.position = pos
+		var spin_angle := (1.0 - ease_t) * TAU * float(da["spin_turns"])
+		var q_spin := Quaternion(da["spin_axis"], spin_angle)
+		die.quaternion = q_spin * (da["end_quat"] as Quaternion)
+		if t >= 1.0:
+			die.position = da["end_pos"]
+			die.quaternion = da["end_quat"]
+			_die_anims[i] = null
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if _title_mode:
+		return
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		var hit := _raycast(event.position)
+		if not hit.is_empty():
+			board_clicked.emit(String(hit["hit_type"]), int(hit["point"]))
+	elif event is InputEventMouseMotion:
+		var hit := _raycast(event.position)
+		if not hit.is_empty() and String(hit["hit_type"]) in ["point", "bar"]:
+			var pt := int(hit["point"])
+			if _movable_sources.has(pt) and pt != _selected_point:
+				_hover_ring.position = _point_anchor_pos(pt, false)
+				_hover_ring.visible = true
+				return
+		_hover_ring.visible = false
+
+
+func _raycast(screen_pos: Vector2) -> Dictionary:
+	if camera == null:
+		return {}
+	var from := camera.project_ray_origin(screen_pos)
+	var to := from + camera.project_ray_normal(screen_pos) * 100.0
+	var space := get_world_3d().direct_space_state
+	var query := PhysicsRayQueryParameters3D.create(from, to)
+	var res := space.intersect_ray(query)
+	if res.is_empty():
+		return {}
+	var collider = res["collider"]
+	if collider is Node and collider.has_meta("hit_type"):
+		return {
+			"hit_type": collider.get_meta("hit_type"),
+			"point": collider.get_meta("point"),
+		}
+	return {}
