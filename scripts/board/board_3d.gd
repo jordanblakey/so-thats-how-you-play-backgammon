@@ -648,7 +648,8 @@ func _build_dice() -> void:
 		_dice_group.add_child(d)
 		_dice_nodes.append(d)
 
-		var ring := _create_ring(0.43, 0.55, COL_DEST, 0.82)
+		var ring := _create_ring(0.48, 0.60, COL_DEST, 0.82)
+		(ring.material_override as StandardMaterial3D).no_depth_test = false
 		ring.position = Vector3(rest_x, 0.095, 0.0)
 		ring.visible = false
 		_highlights_group.add_child(ring)
