@@ -21,8 +21,8 @@ const COL_POINT_TEAL := Color(0.14, 0.61, 0.56)
 const COL_POINT_AMBER := Color(0.86, 0.70, 0.22)
 const COL_CORAL := Color(0.88, 0.22, 0.34)
 const COL_CORAL_INNER := Color(0.93, 0.38, 0.48)
-const COL_NAVY := Color(0.10, 0.14, 0.21)
-const COL_NAVY_INNER := Color(0.17, 0.22, 0.31)
+const COL_NAVY := Color(0.16, 0.24, 0.39)
+const COL_NAVY_INNER := Color(0.26, 0.36, 0.54)
 const COL_SELECT := Color(0.145, 0.388, 0.922)
 const COL_DEST := Color(0.145, 0.388, 0.922)
 const COL_HINT := Color(0.545, 0.361, 0.965)
@@ -299,6 +299,15 @@ func _build_lathe_checker_mesh() -> ArrayMesh:
 	for i in range(profile.size() - 1):
 		var p0 := profile[i]
 		var p1 := profile[i + 1]
+		var dp := p1 - p0
+		# Outward 2D profile normal in (radius, height) plane
+		var nr := dp.y
+		var ny := -dp.x
+		var nlen := sqrt(nr * nr + ny * ny)
+		if nlen > 0.0001:
+			nr /= nlen
+			ny /= nlen
+
 		for s in range(segs):
 			var a0 := (float(s) / float(segs)) * TAU
 			var a1 := (float(s + 1) / float(segs)) * TAU
@@ -306,15 +315,17 @@ func _build_lathe_checker_mesh() -> ArrayMesh:
 			var v01 := Vector3(cos(a1) * p0.x, p0.y, sin(a1) * p0.x)
 			var v10 := Vector3(cos(a0) * p1.x, p1.y, sin(a0) * p1.x)
 			var v11 := Vector3(cos(a1) * p1.x, p1.y, sin(a1) * p1.x)
-			# Outward-facing winding (clockwise around +Y in Godot)
-			st.add_vertex(v00)
-			st.add_vertex(v11)
-			st.add_vertex(v10)
-			st.add_vertex(v00)
-			st.add_vertex(v01)
-			st.add_vertex(v11)
+			var n0 := Vector3(cos(a0) * nr, ny, sin(a0) * nr).normalized()
+			var n1 := Vector3(cos(a1) * nr, ny, sin(a1) * nr).normalized()
 
-	st.generate_normals()
+			# Outward-facing winding with sharp per-band normals (no smoothing across hard bevel edges)
+			st.set_normal(n0); st.add_vertex(v00)
+			st.set_normal(n1); st.add_vertex(v11)
+			st.set_normal(n0); st.add_vertex(v10)
+			st.set_normal(n0); st.add_vertex(v00)
+			st.set_normal(n1); st.add_vertex(v01)
+			st.set_normal(n1); st.add_vertex(v11)
+
 	return st.commit()
 
 
