@@ -39,9 +39,47 @@ var _title_campaign_btns: Array[Button] = []
 var _title_assist_btn: Button
 var _title_history_btn: Button
 
+class DiePipIcon extends Control:
+	var value := 0
+	var border_color := Color(0.145, 0.388, 0.922)
+	var bg_color := Color(0.93, 0.97, 1.0)
+	var pip_color := Color(0.145, 0.388, 0.922)
+
+	func _init(die_value: int = 0) -> void:
+		value = die_value
+		custom_minimum_size = Vector2(28, 28)
+
+	func _draw() -> void:
+		var rect := Rect2(Vector2(1, 1), size - Vector2(2, 2))
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = bg_color
+		sb.border_color = border_color
+		sb.set_border_width_all(2)
+		sb.set_corner_radius_all(6)
+		sb.draw(get_canvas_item(), rect)
+
+		if value < 1 or value > 6:
+			draw_line(Vector2(9, 14), Vector2(19, 14), pip_color, 2.0)
+			return
+
+		var c := size * 0.5
+		var o := 6.2
+		var r := 2.3
+		var pts: Array[Vector2] = []
+		match value:
+			1: pts = [c]
+			2: pts = [c + Vector2(-o, -o), c + Vector2(o, o)]
+			3: pts = [c + Vector2(-o, -o), c, c + Vector2(o, o)]
+			4: pts = [c + Vector2(-o, -o), c + Vector2(o, -o), c + Vector2(-o, o), c + Vector2(o, o)]
+			5: pts = [c + Vector2(-o, -o), c + Vector2(o, -o), c, c + Vector2(-o, o), c + Vector2(o, o)]
+			6: pts = [c + Vector2(-o, -o), c + Vector2(o, -o), c + Vector2(-o, 0), c + Vector2(o, 0), c + Vector2(-o, o), c + Vector2(o, o)]
+		for p in pts:
+			draw_circle(p, r, pip_color)
+
+
 var _hud_root: Control
 var _hud_mode_lbl: Label
-var _hud_turn_dot: ColorRect
+var _hud_turn_dot: Panel
 var _hud_turn_lbl: Label
 var _hud_dice_box: HBoxContainer
 var _hud_pips_lbl: Label
@@ -303,9 +341,7 @@ func _build_hud() -> void:
 	shb.alignment = BoxContainer.ALIGNMENT_CENTER
 	status_pill.add_child(shb)
 
-	_hud_turn_dot = ColorRect.new()
-	_hud_turn_dot.custom_minimum_size = Vector2(9, 9)
-	_hud_turn_dot.color = COL_CORAL
+	_hud_turn_dot = _make_dot(COL_CORAL, 9.0)
 	_hud_turn_dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	shb.add_child(_hud_turn_dot)
 
@@ -450,15 +486,14 @@ func _rebuild_dice_pills(remaining_dice: Array) -> void:
 	for c in _hud_dice_box.get_children():
 		c.queue_free()
 	if remaining_dice.is_empty():
-		var dash := PanelContainer.new()
-		dash.add_theme_stylebox_override("panel", _make_style(Color(0.95, 0.96, 0.98), 8, COL_BORDER, 1, 8, 2, false))
-		dash.add_child(_make_label("–", 12, COL_MUTED, true))
+		var dash := DiePipIcon.new(0)
+		dash.border_color = COL_BORDER
+		dash.bg_color = Color(0.95, 0.96, 0.98)
+		dash.pip_color = COL_MUTED
 		_hud_dice_box.add_child(dash)
 		return
 	for d in remaining_dice:
-		var chip := PanelContainer.new()
-		chip.add_theme_stylebox_override("panel", _make_style(Color(0.93, 0.97, 1.0), 8, COL_BLUE, 1, 8, 2, false))
-		chip.add_child(_make_label(str(d), 13, COL_BLUE, true))
+		var chip := DiePipIcon.new(int(d))
 		_hud_dice_box.add_child(chip)
 
 
@@ -506,7 +541,7 @@ func update_hud(
 	thumb_path: String = ""
 ) -> void:
 	_hud_mode_lbl.text = mode_label
-	_hud_turn_dot.color = COL_CORAL if is_player_turn else COL_NAVY
+	_hud_turn_dot.add_theme_stylebox_override("panel", _make_style(COL_CORAL if is_player_turn else COL_NAVY, 999, Color.TRANSPARENT, 0, 0, 0, false))
 	_hud_turn_lbl.text = "Your Turn" if is_player_turn else "AI Turn"
 	_rebuild_dice_pills(remaining_dice)
 	_hud_pips_lbl.text = "Spaces to Win:  ● You %d  ·  ● AI %d" % [p_pip, a_pip]
