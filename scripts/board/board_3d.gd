@@ -119,6 +119,10 @@ func _setup_environment_and_lights() -> void:
 	env.ambient_light_energy = 0.13
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.tonemap_exposure = 0.88
+	# Screen-space AO (active if rendered under Forward+; contact AO discs below cover GL Compatibility / Web)
+	env.ssao_enabled = true
+	env.ssao_radius = 0.6
+	env.ssao_intensity = 1.4
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
@@ -130,10 +134,10 @@ func _setup_environment_and_lights() -> void:
 	key.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	key.directional_shadow_max_distance = 36.0
 	key.directional_shadow_fade_start = 1.0
-	key.shadow_bias = 0.022
-	key.shadow_normal_bias = 0.07
-	key.shadow_opacity = 0.38
-	key.shadow_blur = 3.0
+	key.shadow_bias = 0.016
+	key.shadow_normal_bias = 0.05
+	key.shadow_opacity = 0.44
+	key.shadow_blur = 2.6
 	key.position = Vector3(7.0, 16.0, 9.5)
 	key.look_at_from_position(key.position, Vector3.ZERO, Vector3.UP)
 	add_child(key)
@@ -445,6 +449,26 @@ func _build_board_geometry() -> void:
 		_board_group.add_child(ct)
 
 
+func _create_ao_disc_material(inner_alpha: float = 0.28) -> StandardMaterial3D:
+	var grad := Gradient.new()
+	grad.set_color(0, Color(0.08, 0.12, 0.20, inner_alpha))
+	grad.set_color(1, Color(0.08, 0.12, 0.20, 0.0))
+	var tex := GradientTexture2D.new()
+	tex.gradient = grad
+	tex.fill = GradientTexture2D.FILL_RADIAL
+	tex.fill_from = Vector2(0.5, 0.5)
+	tex.fill_to = Vector2(1.0, 0.5)
+	tex.width = 64
+	tex.height = 64
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_texture = tex
+	m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	m.render_priority = 0
+	return m
+
+
 func _create_checker_node(outer_color: Color, inner_color: Color) -> Node3D:
 	var g := Node3D.new()
 
@@ -475,6 +499,26 @@ func _create_checker_node(outer_color: Color, inner_color: Color) -> Node3D:
 	cap.position.y = CHECKER_THICKNESS * 0.5 - 0.028
 	cap.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	g.add_child(cap)
+
+	# Subtle baked ambient occlusion inside the recessed checker dish
+	var dish_ao := MeshInstance3D.new()
+	var dpm := PlaneMesh.new()
+	dpm.size = Vector2(CHECKER_RADIUS * 1.32, CHECKER_RADIUS * 1.32)
+	dish_ao.mesh = dpm
+	dish_ao.material_override = _create_ao_disc_material(0.20)
+	dish_ao.position.y = CHECKER_THICKNESS * 0.5 - 0.020
+	dish_ao.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	g.add_child(dish_ao)
+
+	# Grounded contact AO shadow disc under each checker (works on WebGL / GL Compatibility!)
+	var base_ao := MeshInstance3D.new()
+	var bpm := PlaneMesh.new()
+	bpm.size = Vector2(CHECKER_RADIUS * 2.45, CHECKER_RADIUS * 2.45)
+	base_ao.mesh = bpm
+	base_ao.material_override = _create_ao_disc_material(0.32)
+	base_ao.position.y = -CHECKER_THICKNESS * 0.5 + 0.004
+	base_ao.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	g.add_child(base_ao)
 
 	return g
 
