@@ -29,6 +29,7 @@ const COL_PURPLE := Color(0.545, 0.361, 0.965)
 const COL_BORDER := Color(0.886, 0.910, 0.941)
 
 var _font_ui: Font
+var _font_ui_bold: FontVariation
 var _font_mono: Font
 
 var _title_panel: Control
@@ -113,7 +114,7 @@ var _modal_backdrop: Control
 var _modal_tag_lbl: Label
 var _modal_title_lbl: Label
 var _modal_image: TextureRect
-var _modal_body_lbl: Label
+var _modal_body_lbl: RichTextLabel
 var _modal_history_box: VBoxContainer
 var _modal_primary_btn: Button
 var _modal_secondary_btn: Button
@@ -124,6 +125,9 @@ var _current_banner_thumb_path := ""
 func _ready() -> void:
 	if ResourceLoader.exists("res://assets/fonts/VarelaRound-Regular.ttf"):
 		_font_ui = load("res://assets/fonts/VarelaRound-Regular.ttf")
+		_font_ui_bold = FontVariation.new()
+		_font_ui_bold.base_font = _font_ui
+		_font_ui_bold.variation_embolden = 0.65
 	if ResourceLoader.exists("res://assets/fonts/SpaceMono-Bold.ttf"):
 		_font_mono = load("res://assets/fonts/SpaceMono-Bold.ttf")
 
@@ -441,7 +445,7 @@ func _build_hud() -> void:
 	_hud_banner_lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	if _font_ui:
 		_hud_banner_lbl.add_theme_font_override("normal_font", _font_ui)
-		_hud_banner_lbl.add_theme_font_override("bold_font", _font_ui)
+		_hud_banner_lbl.add_theme_font_override("bold_font", _font_ui_bold if _font_ui_bold else _font_ui)
 	_hud_banner_lbl.add_theme_font_size_override("normal_font_size", 12)
 	_hud_banner_lbl.add_theme_font_size_override("bold_font_size", 12)
 	_hud_banner_lbl.add_theme_color_override("default_color", COL_NAVY)
@@ -516,10 +520,18 @@ func _build_modal() -> void:
 	_modal_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(_modal_title_lbl)
 
-	_modal_body_lbl = _make_label("", 13, COL_MUTED)
-	_modal_body_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_modal_body_lbl = RichTextLabel.new()
+	_modal_body_lbl.bbcode_enabled = true
+	_modal_body_lbl.fit_content = true
+	_modal_body_lbl.scroll_active = false
 	_modal_body_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_modal_body_lbl.custom_minimum_size = Vector2(330, 0)
+	if _font_ui:
+		_modal_body_lbl.add_theme_font_override("normal_font", _font_ui)
+		_modal_body_lbl.add_theme_font_override("bold_font", _font_ui_bold if _font_ui_bold else _font_ui)
+	_modal_body_lbl.add_theme_font_size_override("normal_font_size", 13)
+	_modal_body_lbl.add_theme_font_size_override("bold_font_size", 13)
+	_modal_body_lbl.add_theme_color_override("default_color", COL_MUTED)
 	vb.add_child(_modal_body_lbl)
 
 	_modal_history_box = VBoxContainer.new()
@@ -611,14 +623,26 @@ func show_hud() -> void:
 	_hud_root.visible = true
 
 
-func _format_banner_bbcode(raw: String) -> String:
+func _format_banner_bbcode(raw: String, color_lead_teal: bool = true) -> String:
 	var escaped := raw.replace("[", "[lb]")
-	var colon_idx := escaped.find(":")
-	if colon_idx > 0 and colon_idx <= 28:
-		var prefix := escaped.substr(0, colon_idx + 1)
-		var rest := escaped.substr(colon_idx + 1)
-		return "[color=#0f766e][b]%s[/b][/color]%s" % [prefix, rest]
-	return escaped
+	# Convert inline **bold** markdown to BBCode [b]...[/b] with darker navy color for emphasis
+	var regex := RegEx.new()
+	regex.compile("\\*\\*([^*]+)\\*\\*")
+	var converted := regex.sub(escaped, "[b][color=#0f172a]$1[/color][/b]", true)
+
+	if color_lead_teal:
+		# Highlight lead-in label (e.g. "Checker Movement:") in crisp dark teal
+		var lead_re := RegEx.new()
+		lead_re.compile("^(\\[b\\]\\[color=#0f172a\\])([^\\]]+:)(\\[/color\\]\\[/b\\])")
+		if lead_re.search(converted) != null:
+			converted = lead_re.sub(converted, "[b][color=#0f766e]$2[/color][/b]", false)
+		else:
+			var colon_idx := converted.find(":")
+			if colon_idx > 0 and colon_idx <= 28 and converted.find("[b]") != 0:
+				var prefix := converted.substr(0, colon_idx + 1)
+				var rest := converted.substr(colon_idx + 1)
+				converted = "[b][color=#0f766e]%s[/color][/b]%s" % [prefix, rest]
+	return converted
 
 
 func update_hud(
@@ -675,7 +699,7 @@ func show_modal(
 	_modal_history_box.visible = false
 	_modal_tag_lbl.text = subtitle.to_upper()
 	_modal_title_lbl.text = title
-	_modal_body_lbl.text = body
+	_modal_body_lbl.text = "[center]" + _format_banner_bbcode(body, false) + "[/center]"
 	_modal_body_lbl.visible = not body.is_empty()
 	_modal_primary_btn.text = primary_text
 	_modal_secondary_btn.text = secondary_text
