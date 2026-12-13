@@ -125,7 +125,8 @@ func _setup_environment_and_lights() -> void:
 	key.light_energy = 0.28
 	key.shadow_enabled = true
 	key.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-	key.directional_shadow_max_distance = 24.0
+	key.directional_shadow_max_distance = 40.0
+	key.directional_shadow_fade_start = 1.0
 	key.shadow_bias = 0.015
 	key.shadow_normal_bias = 0.05
 	key.shadow_opacity = 0.78
@@ -329,6 +330,16 @@ func _build_board_geometry() -> void:
 	var total_w := total_right - total_left
 	var center_x := (total_left + total_right) * 0.5
 	var total_d := PLAY_HALF_Z * 2.0 + 0.9
+
+	# Seamless studio table plane under the board so the board itself casts a soft grounded shadow
+	var table_plane := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(90.0, 90.0)
+	table_plane.mesh = pm
+	table_plane.material_override = _make_std_mat(Color(0.84, 0.865, 0.895), 1.0, 0.0)
+	table_plane.position = Vector3(0.0, -0.46, 0.0)
+	table_plane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_board_group.add_child(table_plane)
 
 	_add_box(_board_group, Vector3(total_w, 0.46, total_d), Vector3(center_x, -0.23, 0.0), frame_mat)
 	_add_box(_board_group, Vector3(play_half_w * 2.0, 0.06, PLAY_HALF_Z * 2.0), Vector3(0.0, 0.03, 0.0), floor_mat, false)
