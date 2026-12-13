@@ -127,6 +127,7 @@ var _btn_mute: Button
 var _btn_roll: Button
 var _btn_undo: Button
 var _btn_hint: Button
+var _home_board_badge: PanelContainer
 
 var _modal_backdrop: Control
 var _modal_tag_lbl: Label
@@ -512,6 +513,21 @@ func _build_hud() -> void:
 	_btn_hint.pressed.connect(func(): hint_requested.emit())
 	bot_hb.add_child(_btn_hint)
 
+	# Crisp floating rounded pill badge projected onto the Home Board bottom rail during tutorial lessons
+	_home_board_badge = PanelContainer.new()
+	_home_board_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_home_board_badge.add_theme_stylebox_override("panel", _make_style(COL_CORAL, 999, Color.WHITE, 2, 10, 3, true))
+	var hb_row := HBoxContainer.new()
+	hb_row.add_theme_constant_override("separation", 5)
+	hb_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var hb_dot := _make_dot(Color.WHITE, 5.0)
+	hb_dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	hb_row.add_child(hb_dot)
+	hb_row.add_child(_make_label("HOME BOARD", 9, Color.WHITE, true))
+	_home_board_badge.add_child(hb_row)
+	_home_board_badge.visible = false
+	_hud_root.add_child(_home_board_badge)
+
 
 func _build_turn_toast() -> void:
 	_toast_center = CenterContainer.new()
@@ -844,6 +860,14 @@ func update_hud(
 	_btn_undo.disabled = not can_undo
 	_btn_mute.text = "SFX Off" if sfx_muted else "SFX On"
 	_btn_music.text = "Music Off" if music_muted else "Music On"
+
+
+func update_home_board_badge(show_badge: bool, screen_pos: Vector2) -> void:
+	if _home_board_badge == null:
+		return
+	_home_board_badge.visible = show_badge and screen_pos.x > -500.0
+	if _home_board_badge.visible:
+		_home_board_badge.position = screen_pos - _home_board_badge.size * 0.5
 
 
 func show_modal(

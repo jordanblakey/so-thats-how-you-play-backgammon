@@ -119,6 +119,11 @@ func _process(delta: float) -> void:
 			_execute_ai_move(move)
 			_ai_timer = 0.65
 
+	if screen == "playing" and board_3d.is_home_board_highlight_visible():
+		ui.update_home_board_badge(true, board_3d.get_home_board_badge_screen_pos())
+	else:
+		ui.update_home_board_badge(false, Vector2(-9999, -9999))
+
 
 func _schedule(delay: float, cb: Callable) -> void:
 	_phase_timer = delay

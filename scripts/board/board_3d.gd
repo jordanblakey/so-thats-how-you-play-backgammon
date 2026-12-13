@@ -900,6 +900,20 @@ func set_home_board_highlight(enabled: bool) -> void:
 	_home_highlight_group.visible = enabled
 
 
+func is_home_board_highlight_visible() -> bool:
+	return _home_highlight_visible
+
+
+func get_home_board_badge_screen_pos() -> Vector2:
+	if camera == null:
+		return Vector2(-9999, -9999)
+	var home_w := 6.0 * POINT_PITCH
+	var world_pos := Vector3(BAR_HALF + home_w * 0.5, 0.28, PLAY_HALF_Z + 0.20)
+	if camera.is_position_behind(world_pos):
+		return Vector2(-9999, -9999)
+	return camera.unproject_position(world_pos)
+
+
 func set_movement_path_visible(enabled: bool) -> void:
 	_movement_path_visible = enabled
 	_movement_path_group.visible = enabled
