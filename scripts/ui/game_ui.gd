@@ -513,7 +513,6 @@ func _build_hud() -> void:
 func _build_turn_toast() -> void:
 	_toast_center = CenterContainer.new()
 	_toast_center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_toast_center.offset_top = -120
 	_toast_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_toast_center.visible = false
 	_toast_center.modulate.a = 0.0
