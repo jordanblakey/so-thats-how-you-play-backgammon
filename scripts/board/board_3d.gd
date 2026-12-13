@@ -10,15 +10,15 @@ const TRAY_X := 7.98
 const CHECKER_RADIUS := 0.43
 const CHECKER_THICKNESS := 0.22
 
-# Calibrated minimalist palette tuned so nothing clips to white in GL Compatibility
-const COL_BG := Color(0.915, 0.933, 0.953)
-const COL_FRAME := Color(0.84, 0.86, 0.885)
-const COL_FLOOR := Color(0.76, 0.785, 0.815)
-const COL_HOME_FLOOR := Color(0.86, 0.77, 0.78)
-const COL_BAR := Color(0.70, 0.725, 0.76)
-const COL_TRAY := Color(0.72, 0.745, 0.78)
-const COL_POINT_TEAL := Color(0.38, 0.68, 0.65)
-const COL_POINT_AMBER := Color(0.86, 0.70, 0.22)
+# Warm cream minimalist palette matching the web version
+const COL_BG := Color(0.955, 0.953, 0.945)
+const COL_FRAME := Color(0.95, 0.945, 0.93)
+const COL_FLOOR := Color(0.91, 0.902, 0.882)
+const COL_HOME_FLOOR := Color(0.95, 0.895, 0.90)
+const COL_BAR := Color(0.865, 0.86, 0.848)
+const COL_TRAY := Color(0.88, 0.875, 0.86)
+const COL_POINT_TEAL := Color(0.28, 0.69, 0.65)
+const COL_POINT_AMBER := Color(0.93, 0.80, 0.30)
 const COL_CORAL := Color(0.88, 0.22, 0.34)
 const COL_CORAL_INNER := Color(0.93, 0.38, 0.48)
 const COL_NAVY := Color(0.16, 0.24, 0.39)
@@ -110,34 +110,34 @@ func _setup_environment_and_lights() -> void:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = COL_BG
-	# Much softer, lower-intensity studio lighting with crisp cast shadows
+	# Warm, airy studio lighting matching the web edition with soft clean shadows
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.88, 0.90, 0.94)
-	env.ambient_light_energy = 0.10
+	env.ambient_light_color = Color(1.0, 0.985, 0.96)
+	env.ambient_light_energy = 0.24
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_exposure = 0.85
+	env.tonemap_exposure = 0.92
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
 
 	var key := DirectionalLight3D.new()
-	key.light_color = Color(1.0, 0.99, 0.98)
-	key.light_energy = 0.28
+	key.light_color = Color(1.0, 0.99, 0.96)
+	key.light_energy = 0.42
 	key.shadow_enabled = true
 	key.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	key.directional_shadow_max_distance = 31.0
 	key.directional_shadow_fade_start = 1.0
-	key.shadow_bias = 0.045
-	key.shadow_normal_bias = 0.14
-	key.shadow_opacity = 0.78
-	key.shadow_blur = 1.1
+	key.shadow_bias = 0.06
+	key.shadow_normal_bias = 0.16
+	key.shadow_opacity = 0.42
+	key.shadow_blur = 1.6
 	key.position = Vector3(7.0, 16.0, 9.5)
 	key.look_at_from_position(key.position, Vector3.ZERO, Vector3.UP)
 	add_child(key)
 
 	var fill := DirectionalLight3D.new()
-	fill.light_color = Color(0.88, 0.94, 1.0)
-	fill.light_energy = 0.02
+	fill.light_color = Color(0.96, 0.97, 1.0)
+	fill.light_energy = 0.05
 	fill.shadow_enabled = false
 	fill.position = Vector3(-9.0, 10.0, -7.0)
 	fill.look_at_from_position(fill.position, Vector3.ZERO, Vector3.UP)
@@ -342,12 +342,12 @@ func _build_board_geometry() -> void:
 	var center_x := (total_left + total_right) * 0.5
 	var total_d := PLAY_HALF_Z * 2.0 + 0.9
 
-	# Seamless studio table plane under the board so the board itself casts a soft grounded shadow
+	# Seamless warm off-white studio table plane under the board so it casts a soft grounded shadow
 	var table_plane := MeshInstance3D.new()
 	var pm := PlaneMesh.new()
 	pm.size = Vector2(90.0, 90.0)
 	table_plane.mesh = pm
-	table_plane.material_override = _make_std_mat(Color(0.84, 0.865, 0.895), 1.0, 0.0)
+	table_plane.material_override = _make_std_mat(COL_BG, 1.0, 0.0)
 	table_plane.position = Vector3(0.0, -0.46, 0.0)
 	table_plane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_board_group.add_child(table_plane)
