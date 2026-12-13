@@ -110,34 +110,34 @@ func _setup_environment_and_lights() -> void:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = COL_BG
-	# Warm, airy studio lighting matching the web edition with soft clean shadows
+	# Restore exact previous lighting setup so only the color hue changes
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(1.0, 0.985, 0.96)
-	env.ambient_light_energy = 0.24
+	env.ambient_light_color = Color(0.88, 0.90, 0.94)
+	env.ambient_light_energy = 0.10
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_exposure = 0.92
+	env.tonemap_exposure = 0.85
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
 
 	var key := DirectionalLight3D.new()
-	key.light_color = Color(1.0, 0.99, 0.96)
-	key.light_energy = 0.42
+	key.light_color = Color(1.0, 0.99, 0.98)
+	key.light_energy = 0.28
 	key.shadow_enabled = true
 	key.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	key.directional_shadow_max_distance = 31.0
 	key.directional_shadow_fade_start = 1.0
-	key.shadow_bias = 0.06
-	key.shadow_normal_bias = 0.16
-	key.shadow_opacity = 0.42
-	key.shadow_blur = 1.6
+	key.shadow_bias = 0.045
+	key.shadow_normal_bias = 0.14
+	key.shadow_opacity = 0.78
+	key.shadow_blur = 1.1
 	key.position = Vector3(7.0, 16.0, 9.5)
 	key.look_at_from_position(key.position, Vector3.ZERO, Vector3.UP)
 	add_child(key)
 
 	var fill := DirectionalLight3D.new()
-	fill.light_color = Color(0.96, 0.97, 1.0)
-	fill.light_energy = 0.05
+	fill.light_color = Color(0.88, 0.94, 1.0)
+	fill.light_energy = 0.02
 	fill.shadow_enabled = false
 	fill.position = Vector3(-9.0, 10.0, -7.0)
 	fill.look_at_from_position(fill.position, Vector3.ZERO, Vector3.UP)
