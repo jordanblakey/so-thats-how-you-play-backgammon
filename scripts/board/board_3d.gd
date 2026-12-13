@@ -24,7 +24,7 @@ const COL_CORAL_INNER := Color(0.93, 0.38, 0.48)
 const COL_NAVY := Color(0.10, 0.14, 0.21)
 const COL_NAVY_INNER := Color(0.17, 0.22, 0.31)
 const COL_SELECT := Color(0.145, 0.388, 0.922)
-const COL_DEST := Color(0.16, 0.56, 0.95)
+const COL_DEST := Color(0.145, 0.388, 0.922)
 const COL_HINT := Color(0.545, 0.361, 0.965)
 const COL_CHEVRON := Color(0.56, 0.60, 0.67)
 const COL_PATH_CORAL := Color(0.95, 0.48, 0.55)
@@ -614,24 +614,24 @@ func _build_highlights() -> void:
 			var top := is_top_point(pt)
 			pos = Vector3(get_point_x(pt), 0.105, (-PLAY_HALF_Z + 0.58) if top else (PLAY_HALF_Z - 0.58))
 
-		var sr := _create_ring(0.42, 0.50, COL_DEST, 0.85)
+		var sr := _create_ring(0.42, 0.48, COL_DEST, 0.92)
 		sr.position = pos
 		sr.visible = false
 		_highlights_group.add_child(sr)
 		_source_highlights[pt] = sr
 
 		if pt <= 24:
-			var dr := _create_ring(0.36, 0.49, COL_DEST, 0.92)
+			var dr := _create_ring(0.37, 0.47, COL_DEST, 0.95)
 			dr.position = pos + Vector3(0.0, 0.02, 0.0)
 			dr.visible = false
 			_highlights_group.add_child(dr)
 			_dest_highlights[pt] = dr
 
-	_selected_ring = _create_ring(0.44, 0.53, COL_SELECT, 0.98)
+	_selected_ring = _create_ring(0.46, 0.58, COL_SELECT, 1.0)
 	_selected_ring.visible = false
 	_highlights_group.add_child(_selected_ring)
 
-	_hover_ring = _create_ring(0.46, 0.55, COL_DEST, 0.72)
+	_hover_ring = _create_ring(0.44, 0.52, COL_DEST, 0.85)
 	_hover_ring.visible = false
 	_highlights_group.add_child(_hover_ring)
 
