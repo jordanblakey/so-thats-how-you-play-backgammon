@@ -367,7 +367,7 @@ func _build_hud() -> void:
 	var tr := HBoxContainer.new()
 	tr.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	tr.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	tr.offset_left = -200
+	tr.offset_left = -240
 	tr.offset_right = -16
 	tr.offset_top = 12
 	tr.alignment = BoxContainer.ALIGNMENT_END
