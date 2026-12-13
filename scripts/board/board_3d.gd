@@ -278,21 +278,27 @@ func _create_triangle_mesh(half_base: float, tri_len: float, thickness: float) -
 	return st.commit()
 
 
-## Builds a beveled minimalist checker body matching the web LatheGeometry profile.
+## Builds a smoothly rounded, pillow-beveled checker body matching the web semigloss aesthetic.
 func _build_lathe_checker_mesh() -> ArrayMesh:
 	var r := CHECKER_RADIUS
 	var h := CHECKER_THICKNESS * 0.5
+	# Smooth multi-point rounded bevel profile (bottom fillet -> vertical edge -> rounded top lip -> smooth recess)
 	var profile: Array[Vector2] = [
 		Vector2(0.001, -h),
-		Vector2(r - 0.04, -h),
-		Vector2(r, -h + 0.04),
-		Vector2(r, h - 0.04),
-		Vector2(r - 0.04, h),
-		Vector2(r * 0.67, h),
-		Vector2(r * 0.62, h - 0.032),
-		Vector2(0.001, h - 0.032),
+		Vector2(r - 0.06, -h),
+		Vector2(r - 0.03, -h + 0.012),
+		Vector2(r - 0.008, -h + 0.035),
+		Vector2(r, -h + 0.065),
+		Vector2(r, h - 0.065),
+		Vector2(r - 0.008, h - 0.035),
+		Vector2(r - 0.03, h - 0.012),
+		Vector2(r - 0.06, h),
+		Vector2(r * 0.72, h),
+		Vector2(r * 0.67, h - 0.008),
+		Vector2(r * 0.63, h - 0.028),
+		Vector2(0.001, h - 0.028),
 	]
-	var segs := 36
+	var segs := 48
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 
@@ -416,20 +422,28 @@ func _create_checker_node(outer_color: Color, inner_color: Color) -> Node3D:
 
 	var body := MeshInstance3D.new()
 	body.mesh = _checker_mesh_cache
-	body.material_override = _make_std_mat(outer_color, 0.48, 0.02)
+	var outer_mat := _make_std_mat(outer_color, 0.24, 0.06)
+	outer_mat.clearcoat_enabled = true
+	outer_mat.clearcoat = 0.45
+	outer_mat.clearcoat_roughness = 0.22
+	body.material_override = outer_mat
 	body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	g.add_child(body)
 
-	# Recessed flat inner cap for tactile ring contrast
+	# Recessed flat inner cap for tactile ring contrast (matching semigloss finish)
 	var cap := MeshInstance3D.new()
 	var cap_m := CylinderMesh.new()
-	cap_m.top_radius = CHECKER_RADIUS * 0.60
-	cap_m.bottom_radius = CHECKER_RADIUS * 0.60
+	cap_m.top_radius = CHECKER_RADIUS * 0.61
+	cap_m.bottom_radius = CHECKER_RADIUS * 0.61
 	cap_m.height = 0.014
-	cap_m.radial_segments = 28
+	cap_m.radial_segments = 36
 	cap.mesh = cap_m
-	cap.material_override = _make_std_mat(inner_color, 0.56, 0.0)
-	cap.position.y = CHECKER_THICKNESS * 0.5 - 0.032
+	var cap_mat := _make_std_mat(inner_color, 0.28, 0.04)
+	cap_mat.clearcoat_enabled = true
+	cap_mat.clearcoat = 0.35
+	cap_mat.clearcoat_roughness = 0.25
+	cap.material_override = cap_mat
+	cap.position.y = CHECKER_THICKNESS * 0.5 - 0.028
 	cap.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	g.add_child(cap)
 
@@ -605,7 +619,7 @@ func _build_dice() -> void:
 		_dice_group.add_child(d)
 		_dice_nodes.append(d)
 
-		var ring := _create_ring(0.46, 0.54, COL_DEST, 0.85)
+		var ring := _create_ring(0.43, 0.55, COL_DEST, 0.95)
 		ring.position = Vector3(rest_x, 0.095, 0.0)
 		ring.visible = false
 		_highlights_group.add_child(ring)
@@ -639,24 +653,24 @@ func _build_highlights() -> void:
 			var top := is_top_point(pt)
 			pos = Vector3(get_point_x(pt), 0.105, (-PLAY_HALF_Z + 0.58) if top else (PLAY_HALF_Z - 0.58))
 
-		var sr := _create_ring(0.42, 0.48, COL_DEST, 0.92)
+		var sr := _create_ring(0.42, 0.53, COL_DEST, 0.95)
 		sr.position = pos
 		sr.visible = false
 		_highlights_group.add_child(sr)
 		_source_highlights[pt] = sr
 
 		if pt <= 24:
-			var dr := _create_ring(0.37, 0.47, COL_DEST, 0.95)
+			var dr := _create_ring(0.34, 0.52, COL_DEST, 0.96)
 			dr.position = pos + Vector3(0.0, 0.02, 0.0)
 			dr.visible = false
 			_highlights_group.add_child(dr)
 			_dest_highlights[pt] = dr
 
-	_selected_ring = _create_ring(0.46, 0.58, COL_SELECT, 1.0)
+	_selected_ring = _create_ring(0.44, 0.59, COL_SELECT, 1.0)
 	_selected_ring.visible = false
 	_highlights_group.add_child(_selected_ring)
 
-	_hover_ring = _create_ring(0.44, 0.52, COL_DEST, 0.85)
+	_hover_ring = _create_ring(0.43, 0.55, COL_DEST, 0.90)
 	_hover_ring.visible = false
 	_highlights_group.add_child(_hover_ring)
 
@@ -670,7 +684,7 @@ func _build_highlights() -> void:
 	_bearoff_highlight.visible = false
 
 	for _i in range(2):
-		var hr := _create_ring(0.45, 0.55, COL_DEST, 0.95)
+		var hr := _create_ring(0.43, 0.58, COL_DEST, 0.98)
 		hr.visible = false
 		_hint_group.add_child(hr)
 		_hint_rings.append(hr)
