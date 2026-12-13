@@ -53,23 +53,18 @@ class DiePipIcon extends Control:
 		custom_minimum_size = Vector2(30, 30)
 
 	func _draw() -> void:
-		# Outer pulsing blue halo border drawn crisp in vector coords (no bitmap scaling!)
+		var border_w := 2
+		var expand := 0.0
 		if is_active:
-			var expand := 1.0 + pulse_amount * 2.2
-			var halo_alpha := 0.45 - pulse_amount * 0.25
-			var halo := StyleBoxFlat.new()
-			halo.bg_color = Color.TRANSPARENT
-			halo.border_color = Color(border_color.r, border_color.g, border_color.b, halo_alpha)
-			halo.set_border_width_all(2)
-			halo.set_corner_radius_all(8)
-			halo.draw(get_canvas_item(), Rect2(Vector2(2 - expand, 2 - expand), size - Vector2(4 - expand * 2.0, 4 - expand * 2.0)))
+			border_w = 2 + int(round(pulse_amount * 2.5))
+			expand = float(border_w - 2) * 0.85
 
-		var rect := Rect2(Vector2(2, 2), size - Vector2(4, 4))
+		var rect := Rect2(Vector2(2.0 - expand, 2.0 - expand), size - Vector2(4.0 - expand * 2.0, 4.0 - expand * 2.0))
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = bg_color
 		sb.border_color = border_color
-		sb.set_border_width_all(2)
-		sb.set_corner_radius_all(6)
+		sb.set_border_width_all(border_w)
+		sb.set_corner_radius_all(6 + int(round(expand)))
 		sb.draw(get_canvas_item(), rect)
 
 		if value < 1 or value > 6:
