@@ -19,8 +19,8 @@ const COL_BAR := Color(0.865, 0.86, 0.848)
 const COL_TRAY := Color(0.88, 0.875, 0.86)
 const COL_POINT_TEAL := Color(0.28, 0.69, 0.65)
 const COL_POINT_AMBER := Color(0.93, 0.80, 0.30)
-const COL_CORAL := Color(0.88, 0.22, 0.34)
-const COL_CORAL_INNER := Color(0.93, 0.38, 0.48)
+const COL_CORAL := Color(0.82, 0.14, 0.26)
+const COL_CORAL_INNER := Color(0.89, 0.30, 0.40)
 const COL_NAVY := Color(0.16, 0.24, 0.39)
 const COL_NAVY_INNER := Color(0.26, 0.36, 0.54)
 const COL_SELECT := Color(0.145, 0.388, 0.922)
@@ -428,10 +428,11 @@ func _create_checker_node(outer_color: Color, inner_color: Color) -> Node3D:
 
 	var body := MeshInstance3D.new()
 	body.mesh = _checker_mesh_cache
-	var outer_mat := _make_std_mat(outer_color, 0.42, 0.03)
+	var is_coral := outer_color == COL_CORAL
+	var outer_mat := _make_std_mat(outer_color, 0.36 if is_coral else 0.42, 0.04 if is_coral else 0.03)
 	outer_mat.clearcoat_enabled = true
-	outer_mat.clearcoat = 0.20
-	outer_mat.clearcoat_roughness = 0.45
+	outer_mat.clearcoat = 0.42 if is_coral else 0.20
+	outer_mat.clearcoat_roughness = 0.26 if is_coral else 0.45
 	body.material_override = outer_mat
 	body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	g.add_child(body)
