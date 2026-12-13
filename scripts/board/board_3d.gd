@@ -717,8 +717,12 @@ func set_movement_path_visible(enabled: bool) -> void:
 
 func set_dice_roll_ready(ready: bool) -> void:
 	_dice_roll_ready = ready
-	for r in _dice_ready_rings:
+	for i in range(_dice_ready_rings.size()):
+		var r: MeshInstance3D = _dice_ready_rings[i]
 		r.visible = ready
+		if ready and i < _dice_nodes.size():
+			var p: Vector3 = _dice_nodes[i].position
+			r.position = Vector3(p.x, 0.075, p.z)
 
 
 func set_assist_indicators(enabled: bool) -> void:
@@ -809,6 +813,8 @@ func set_dice_values(d1: int, d2: int, animate: bool = true) -> void:
 		var die := _dice_nodes[i]
 		var end_pos := Vector3(rest_xs[i] + randf_range(-0.18, 0.18), 0.35, randf_range(-0.35, 0.35))
 		var end_quat := _get_die_top_quat(vals[i], randf_range(-0.35, 0.35))
+		if i < _dice_ready_rings.size():
+			_dice_ready_rings[i].position = Vector3(end_pos.x, 0.075, end_pos.z)
 		if not animate:
 			die.position = end_pos
 			die.quaternion = end_quat
