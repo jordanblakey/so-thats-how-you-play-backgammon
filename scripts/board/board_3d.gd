@@ -41,6 +41,8 @@ var _dice_group: Node3D
 var _player_checkers: Array[Node3D] = []
 var _ai_checkers: Array[Node3D] = []
 var _dice_nodes: Array[Node3D] = []
+var _dice_body_mats: Array[StandardMaterial3D] = []
+var _dice_pip_mats: Array[StandardMaterial3D] = []
 var _dice_ready_rings: Array[MeshInstance3D] = []
 
 var _source_highlights: Dictionary = {}
@@ -426,51 +428,83 @@ func _build_checkers_pool() -> void:
 		_ai_checkers.append(ac)
 
 
-func _create_die_node() -> Node3D:
+func _create_die_node(_die_index: int) -> Node3D:
 	var g := Node3D.new()
 	var s := 0.58
-
-	# Slightly darker outer core so cube edges always read cleanly against the bright board
-	var body := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3(s, s, s)
-	body.mesh = bm
-	body.material_override = _make_std_mat(Color(0.64, 0.68, 0.74), 0.45, 0.0)
-	body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	g.add_child(body)
-
-	# 6 slightly inset crisp face plates for clean minimalist edge contrast
-	var face_mat := _make_std_mat(Color(0.92, 0.935, 0.955), 0.38, 0.0)
-	var plate_mesh := BoxMesh.new()
-	plate_mesh.size = Vector3(s - 0.06, 0.016, s - 0.06)
+	var r := 0.085 # corner rounding radius
+	var inner := s - r * 2.0
 	var h := s * 0.5
-	var face_defs := [
-		{"pos": Vector3(0, h, 0), "rot": Vector3.ZERO}, # +Y (1)
-		{"pos": Vector3(0, -h, 0), "rot": Vector3(PI, 0, 0)}, # -Y (6)
-		{"pos": Vector3(0, 0, h), "rot": Vector3(PI * 0.5, 0, 0)}, # +Z (2)
-		{"pos": Vector3(0, 0, -h), "rot": Vector3(-PI * 0.5, 0, 0)}, # -Z (5)
-		{"pos": Vector3(h, 0, 0), "rot": Vector3(0, 0, -PI * 0.5)}, # +X (3)
-		{"pos": Vector3(-h, 0, 0), "rot": Vector3(0, 0, PI * 0.5)}, # -X (4)
-	]
-	for fd in face_defs:
-		var plate := MeshInstance3D.new()
-		plate.mesh = plate_mesh
-		plate.material_override = face_mat
-		plate.position = fd["pos"]
-		plate.rotation = fd["rot"]
-		plate.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		g.add_child(plate)
 
-	# Flat flush disc pips oriented directly along each face normal (unshaded navy for crisp clarity)
+	var body_mat := _make_std_mat(Color(0.95, 0.96, 0.98), 0.36, 0.0)
+	_dice_body_mats.append(body_mat)
+
+	# Tactile rounded cube built from 3 overlapping core boxes + 12 edge cylinders + 8 corner spheres
+	var add_core_box := func(sz: Vector3):
+		var m := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = sz
+		m.mesh = bm
+		m.material_override = body_mat
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		g.add_child(m)
+
+	add_core_box.call(Vector3(inner, s, inner))
+	add_core_box.call(Vector3(s, inner, inner))
+	add_core_box.call(Vector3(inner, inner, s))
+
+	var edge_mesh := CylinderMesh.new()
+	edge_mesh.top_radius = r
+	edge_mesh.bottom_radius = r
+	edge_mesh.height = inner
+	edge_mesh.radial_segments = 14
+	var e := inner * 0.5
+	for sx in [-e, e]:
+		for sz in [-e, e]:
+			var cy := MeshInstance3D.new()
+			cy.mesh = edge_mesh; cy.material_override = body_mat
+			cy.position = Vector3(sx, 0, sz)
+			cy.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			g.add_child(cy)
+	for sy in [-e, e]:
+		for sz in [-e, e]:
+			var cx := MeshInstance3D.new()
+			cx.mesh = edge_mesh; cx.material_override = body_mat
+			cx.position = Vector3(0, sy, sz); cx.rotation.z = PI * 0.5
+			cx.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			g.add_child(cx)
+	for sx in [-e, e]:
+		for sy in [-e, e]:
+			var cz := MeshInstance3D.new()
+			cz.mesh = edge_mesh; cz.material_override = body_mat
+			cz.position = Vector3(sx, sy, 0); cz.rotation.x = PI * 0.5
+			cz.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			g.add_child(cz)
+
+	var corner_mesh := SphereMesh.new()
+	corner_mesh.radius = r
+	corner_mesh.height = r * 2.0
+	corner_mesh.radial_segments = 12
+	corner_mesh.rings = 6
+	for sx in [-e, e]:
+		for sy in [-e, e]:
+			for sz in [-e, e]:
+				var sp := MeshInstance3D.new()
+				sp.mesh = corner_mesh; sp.material_override = body_mat
+				sp.position = Vector3(sx, sy, sz)
+				sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+				g.add_child(sp)
+
+	# Flat flush disc pips oriented directly along each face normal
 	var pip_mat := _make_unshaded_mat(COL_NAVY, 1.0)
+	_dice_pip_mats.append(pip_mat)
 	var pip_mesh := CylinderMesh.new()
-	pip_mesh.top_radius = 0.052
-	pip_mesh.bottom_radius = 0.052
-	pip_mesh.height = 0.012
-	pip_mesh.radial_segments = 20
+	pip_mesh.top_radius = 0.048
+	pip_mesh.bottom_radius = 0.048
+	pip_mesh.height = 0.010
+	pip_mesh.radial_segments = 18
 
-	var d := 0.135
-	var ph := h + 0.008
+	var d := 0.125
+	var ph := h + 0.004
 
 	var add_pip := func(pos: Vector3, rot: Vector3):
 		var p := MeshInstance3D.new()
@@ -509,6 +543,26 @@ func _create_die_node() -> Node3D:
 	return g
 
 
+func set_dice_used_state(used_moves: int, total_moves: int) -> void:
+	if _dice_body_mats.size() < 2 or _dice_pip_mats.size() < 2:
+		return
+	var die_used := [false, false]
+	if total_moves == 4:
+		die_used[0] = used_moves >= 2
+		die_used[1] = used_moves >= 4
+	elif total_moves == 2:
+		die_used[0] = used_moves >= 1
+		die_used[1] = used_moves >= 2
+
+	for i in range(2):
+		if die_used[i]:
+			_dice_body_mats[i].albedo_color = Color(0.58, 0.62, 0.68)
+			_dice_pip_mats[i].albedo_color = Color(0.32, 0.36, 0.42)
+		else:
+			_dice_body_mats[i].albedo_color = Color(0.95, 0.96, 0.98)
+			_dice_pip_mats[i].albedo_color = COL_NAVY
+
+
 func _get_die_top_quat(value: int, yaw: float = 0.0) -> Quaternion:
 	var euler := Vector3.ZERO
 	match value:
@@ -525,7 +579,7 @@ func _get_die_top_quat(value: int, yaw: float = 0.0) -> Quaternion:
 
 func _build_dice() -> void:
 	for i in range(2):
-		var d := _create_die_node()
+		var d := _create_die_node(i)
 		var rest_x := 3.0 + float(i) * 1.15
 		d.position = Vector3(rest_x, 0.35, 0.0)
 		d.quaternion = _get_die_top_quat(1 if i == 0 else 6, 0.12 if i == 0 else -0.15)
@@ -955,7 +1009,7 @@ func _process(delta: float) -> void:
 		camera.position = camera.position.lerp(_base_cam_pos, clampf(delta * 5.0, 0.0, 1.0))
 		camera.look_at(_base_cam_target, Vector3.UP)
 
-	var pulse := 1.0 + sin(_time * 4.5) * 0.07
+	var pulse := 1.0 + sin(_time * 4.5) * 0.075
 	for pt in _source_highlights.keys():
 		var sr: MeshInstance3D = _source_highlights[pt]
 		if sr.visible:
@@ -964,11 +1018,20 @@ func _process(delta: float) -> void:
 		var dr: MeshInstance3D = _dest_highlights[pt]
 		if dr.visible:
 			dr.scale = Vector3(pulse, 0.18, pulse)
+	if _selected_ring.visible:
+		_selected_ring.scale = Vector3(pulse, 0.18, pulse)
+	if _hover_ring.visible:
+		_hover_ring.scale = Vector3(pulse, 0.18, pulse)
+	if _bearoff_highlight.visible:
+		_bearoff_highlight.scale = Vector3(1.0 + sin(_time * 4.5) * 0.03, 1.0, 1.0 + sin(_time * 4.5) * 0.015)
 	if _dice_roll_ready:
 		for r in _dice_ready_rings:
 			r.scale = Vector3(pulse, 0.18, pulse)
 
 	if _hint_active:
+		for hr in _hint_rings:
+			if hr.visible:
+				hr.scale = Vector3(pulse, 0.18, pulse)
 		var n := _hint_beads.size()
 		for i in range(n):
 			var t := fmod(_time * 0.55 + float(i) / float(n), 1.0)

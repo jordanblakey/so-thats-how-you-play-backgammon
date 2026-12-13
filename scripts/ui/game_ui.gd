@@ -82,6 +82,8 @@ var _hud_mode_lbl: Label
 var _hud_turn_dot: Panel
 var _hud_turn_lbl: Label
 var _hud_dice_box: HBoxContainer
+var _active_die_icon: Control = null
+var _pulse_time := 0.0
 var _hud_pips_lbl: Label
 var _hud_banner_panel: PanelContainer
 var _hud_banner_thumb: TextureRect
@@ -113,6 +115,14 @@ func _ready() -> void:
 	_build_title_screen()
 	_build_hud()
 	_build_modal()
+
+
+func _process(delta: float) -> void:
+	_pulse_time += delta
+	if _active_die_icon != null and is_instance_valid(_active_die_icon):
+		var s := 1.0 + sin(_pulse_time * 4.5) * 0.075
+		_active_die_icon.pivot_offset = _active_die_icon.size * 0.5
+		_active_die_icon.scale = Vector2(s, s)
 
 
 func _make_style(bg: Color, radius: int, border: Color = Color.TRANSPARENT, border_w: int = 0, pad_h: int = 16, pad_v: int = 10, shadow: bool = true) -> StyleBoxFlat:
@@ -482,18 +492,45 @@ func _build_modal() -> void:
 	hb.add_child(_modal_secondary_btn)
 
 
-func _rebuild_dice_pills(remaining_dice: Array) -> void:
+func _rebuild_dice_pills(remaining_dice: Array, rolled_dice: Array = []) -> void:
+	_active_die_icon = null
 	for c in _hud_dice_box.get_children():
 		c.queue_free()
-	if remaining_dice.is_empty():
+
+	if rolled_dice.is_empty():
 		var dash := DiePipIcon.new(0)
 		dash.border_color = COL_BORDER
 		dash.bg_color = Color(0.95, 0.96, 0.98)
 		dash.pip_color = COL_MUTED
 		_hud_dice_box.add_child(dash)
 		return
-	for d in remaining_dice:
-		var chip := DiePipIcon.new(int(d))
+
+	# Build expanded sequence of active, remaining, and used dice matching the screenshot
+	var rem_copy := remaining_dice.duplicate()
+	var active_assigned := false
+	for d in rolled_dice:
+		var iv := int(d)
+		var rem_idx := rem_copy.find(iv)
+		var chip := DiePipIcon.new(iv)
+		if rem_idx >= 0:
+			rem_copy.remove_at(rem_idx)
+			if not active_assigned:
+				# Next die to play: pulsing blue border + blue pips
+				active_assigned = true
+				chip.border_color = COL_BLUE
+				chip.bg_color = Color(0.93, 0.97, 1.0)
+				chip.pip_color = COL_BLUE
+				_active_die_icon = chip
+			else:
+				# Remaining die: crisp dark navy border + navy pips
+				chip.border_color = COL_NAVY
+				chip.bg_color = Color.WHITE
+				chip.pip_color = COL_NAVY
+		else:
+			# Used die: faded light grey border + pips
+			chip.border_color = Color(0.84, 0.87, 0.91)
+			chip.bg_color = Color(0.97, 0.98, 0.99)
+			chip.pip_color = Color(0.76, 0.80, 0.85)
 		_hud_dice_box.add_child(chip)
 
 
@@ -538,12 +575,13 @@ func update_hud(
 	sfx_muted: bool,
 	music_muted: bool,
 	is_player_turn: bool = true,
-	thumb_path: String = ""
+	thumb_path: String = "",
+	rolled_dice: Array = []
 ) -> void:
 	_hud_mode_lbl.text = mode_label
 	_hud_turn_dot.add_theme_stylebox_override("panel", _make_style(COL_CORAL if is_player_turn else COL_NAVY, 999, Color.TRANSPARENT, 0, 0, 0, false))
 	_hud_turn_lbl.text = "Your Turn" if is_player_turn else "AI Turn"
-	_rebuild_dice_pills(remaining_dice)
+	_rebuild_dice_pills(remaining_dice, rolled_dice)
 	_hud_pips_lbl.text = "Spaces to Win:  ● You %d  ·  ● AI %d" % [p_pip, a_pip]
 
 	_hud_banner_lbl.text = banner_text

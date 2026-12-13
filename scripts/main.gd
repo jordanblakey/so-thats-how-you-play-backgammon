@@ -667,6 +667,11 @@ func _refresh_all() -> void:
 	var mode_label := String(lessons[tutorial_index]["step_label"]) + " · " + String(lessons[tutorial_index]["title"]) if mode == "tutorial" else String(MATCH_NAMES[campaign_match]["label"])
 	board_3d.update_highlights(selected_point, legal_moves if phase == "await_move" else [], active_hint)
 	var thumb_path := String(lessons[tutorial_index].get("illustration", "")) if mode == "tutorial" else ""
+	var rolled_expanded: Array = []
+	if dice.size() >= 2:
+		rolled_expanded = BackgammonRules.expand_dice(dice[0], dice[1])
+	var used_count := maxi(0, rolled_expanded.size() - remaining_dice.size())
+	board_3d.set_dice_used_state(used_count, rolled_expanded.size())
 	ui.update_hud(
 		mode_label,
 		BackgammonRules.get_pip_count(board, BackgammonRules.PLAYER_HUMAN),
@@ -682,5 +687,6 @@ func _refresh_all() -> void:
 		bool(save_data.get("muted", false)),
 		bool(save_data.get("music_muted", false)),
 		turn == BackgammonRules.PLAYER_HUMAN,
-		thumb_path
+		thumb_path,
+		rolled_expanded if phase != "await_roll" else []
 	)
