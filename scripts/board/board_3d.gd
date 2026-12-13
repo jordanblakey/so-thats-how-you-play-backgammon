@@ -127,10 +127,10 @@ func _setup_environment_and_lights() -> void:
 	key.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	key.directional_shadow_max_distance = 31.0
 	key.directional_shadow_fade_start = 1.0
-	key.shadow_bias = 0.012
-	key.shadow_normal_bias = 0.04
+	key.shadow_bias = 0.045
+	key.shadow_normal_bias = 0.14
 	key.shadow_opacity = 0.78
-	key.shadow_blur = 0.85
+	key.shadow_blur = 1.1
 	key.position = Vector3(7.0, 16.0, 9.5)
 	key.look_at_from_position(key.position, Vector3.ZERO, Vector3.UP)
 	add_child(key)
@@ -389,8 +389,9 @@ func _build_board_geometry() -> void:
 		var hit_z := (-PLAY_HALF_Z + 2.35) if top else (PLAY_HALF_Z - 2.35)
 		_add_hitbox(Vector3(POINT_PITCH * 0.96, 1.0, 4.65), Vector3(x, 0.5, hit_z), "point", pt)
 
-	# Subtle directional chevrons along center aisle (high enough contrast to read cleanly)
+	# Subtle directional chevrons along center aisle (rendered behind blue highlight rings)
 	var chev_mat := _make_unshaded_mat(COL_CHEVRON, 0.85)
+	chev_mat.render_priority = -1
 	var chev_mesh := _create_triangle_mesh(0.16, 0.38, 0.016)
 	for cx in [-4.2, -2.4, 2.4, 4.2]:
 		var cb := MeshInstance3D.new()
@@ -605,7 +606,7 @@ func _build_dice() -> void:
 		_dice_nodes.append(d)
 
 		var ring := _create_ring(0.46, 0.54, COL_DEST, 0.85)
-		ring.position = Vector3(rest_x, 0.075, 0.0)
+		ring.position = Vector3(rest_x, 0.095, 0.0)
 		ring.visible = false
 		_highlights_group.add_child(ring)
 		_dice_ready_rings.append(ring)
@@ -622,7 +623,9 @@ func _create_ring(inner_r: float, outer_r: float, color: Color, alpha: float) ->
 	tm.ring_segments = 12
 	mi.mesh = tm
 	mi.scale = Vector3(1.0, 0.18, 1.0)
-	mi.material_override = _make_unshaded_mat(color, alpha)
+	var rmat := _make_unshaded_mat(color, alpha)
+	rmat.render_priority = 2
+	mi.material_override = rmat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return mi
 
@@ -783,7 +786,7 @@ func set_dice_roll_ready(ready: bool) -> void:
 		r.visible = ready
 		if ready and i < _dice_nodes.size():
 			var p: Vector3 = _dice_nodes[i].position
-			r.position = Vector3(p.x, 0.075, p.z)
+			r.position = Vector3(p.x, 0.095, p.z)
 
 
 func set_assist_indicators(enabled: bool) -> void:
@@ -875,7 +878,7 @@ func set_dice_values(d1: int, d2: int, animate: bool = true) -> void:
 		var end_pos := Vector3(rest_xs[i] + randf_range(-0.18, 0.18), 0.35, randf_range(-0.35, 0.35))
 		var end_quat := _get_die_top_quat(vals[i], randf_range(-0.35, 0.35))
 		if i < _dice_ready_rings.size():
-			_dice_ready_rings[i].position = Vector3(end_pos.x, 0.075, end_pos.z)
+			_dice_ready_rings[i].position = Vector3(end_pos.x, 0.095, end_pos.z)
 		if not animate:
 			die.position = end_pos
 			die.quaternion = end_quat
