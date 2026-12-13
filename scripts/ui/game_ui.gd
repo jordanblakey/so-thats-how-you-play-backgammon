@@ -70,6 +70,10 @@ class DiePipIcon extends Control:
 				var a := lerpf(a0, a1, float(i) / float(segs))
 				pts.append(center + Vector2(cos(a), sin(a)) * r)
 		draw_colored_polygon(pts, color)
+		# Crisp antialiased perimeter stroke (eliminates polygon jaggies in GL Compatibility)
+		var stroke := pts.duplicate()
+		stroke.append(pts[0])
+		draw_polyline(stroke, color, 1.0, true)
 
 	func _draw() -> void:
 		# Sub-pixel smooth floating-point outer border expansion (zero integer stepping!)
