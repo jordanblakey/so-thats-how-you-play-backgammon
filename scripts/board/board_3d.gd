@@ -382,7 +382,7 @@ func _build_board_geometry() -> void:
 	_add_hitbox(Vector3(BAR_HALF * 2.0 + 0.2, 0.9, PLAY_HALF_Z), Vector3(0.0, 0.45, PLAY_HALF_Z * 0.5), "bar", BackgammonRules.PLAYER_BAR)
 	_add_hitbox(Vector3(1.6, 1.0, PLAY_HALF_Z), Vector3(TRAY_X, 0.5, PLAY_HALF_Z * 0.5), "bearoff", BackgammonRules.PLAYER_OFF)
 
-	var tri_mesh := _create_triangle_mesh(0.47, 4.18, 0.045)
+	var tri_mesh := _create_triangle_mesh(0.47, 4.18, 0.012)
 	var teal_mat := _make_std_mat(COL_POINT_TEAL, 0.72, 0.0)
 	var amber_mat := _make_std_mat(COL_POINT_AMBER, 0.72, 0.0)
 
@@ -392,7 +392,7 @@ func _build_board_geometry() -> void:
 		var tri := MeshInstance3D.new()
 		tri.mesh = tri_mesh
 		tri.material_override = teal_mat if (pt % 2 == 0) else amber_mat
-		tri.position = Vector3(x, 0.055, (-PLAY_HALF_Z + 0.02) if top else (PLAY_HALF_Z - 0.02))
+		tri.position = Vector3(x, 0.056, (-PLAY_HALF_Z + 0.02) if top else (PLAY_HALF_Z - 0.02))
 		if not top:
 			tri.rotation.y = PI
 		tri.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
