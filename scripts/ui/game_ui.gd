@@ -187,7 +187,7 @@ func _make_style(bg: Color, radius: int, border: Color = Color.TRANSPARENT, bord
 	if shadow:
 		sb.shadow_color = Color(0.10, 0.20, 0.36, 0.085)
 		sb.shadow_size = 4
-		sb.shadow_offset = Vector2(0, 2)
+		sb.shadow_offset = Vector2(0, 1)
 	sb.content_margin_left = pad_h
 	sb.content_margin_right = pad_h
 	sb.content_margin_top = pad_v
