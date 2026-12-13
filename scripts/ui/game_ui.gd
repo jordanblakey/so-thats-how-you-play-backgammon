@@ -426,7 +426,7 @@ func _build_hud() -> void:
 	_btn_roll.pressed.connect(func(): roll_dice_requested.emit())
 	bot_hb.add_child(_btn_roll)
 
-	_btn_undo = _make_button("Undo", Color.WHITE, COL_NAVY, 13, 999, COL_BORDER, 1, 18, 10)
+	_btn_undo = _make_button("Undo", Color.WHITE, COL_NAVY, 13, 999, Color.TRANSPARENT, 0, 18, 10)
 	_btn_undo.pressed.connect(func(): undo_requested.emit())
 	bot_hb.add_child(_btn_undo)
 
