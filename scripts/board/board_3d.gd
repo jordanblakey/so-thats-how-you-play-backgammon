@@ -451,8 +451,8 @@ func _build_board_geometry() -> void:
 
 func _create_ao_disc_material(inner_alpha: float = 0.28) -> StandardMaterial3D:
 	var grad := Gradient.new()
-	grad.set_color(0, Color(0.08, 0.12, 0.20, inner_alpha))
-	grad.set_color(1, Color(0.08, 0.12, 0.20, 0.0))
+	grad.set_color(0, Color(0.18, 0.22, 0.32, inner_alpha))
+	grad.set_color(1, Color(0.18, 0.22, 0.32, 0.0))
 	var tex := GradientTexture2D.new()
 	tex.gradient = grad
 	tex.fill = GradientTexture2D.FILL_RADIAL
@@ -505,7 +505,7 @@ func _create_checker_node(outer_color: Color, inner_color: Color) -> Node3D:
 	var dpm := PlaneMesh.new()
 	dpm.size = Vector2(CHECKER_RADIUS * 1.32, CHECKER_RADIUS * 1.32)
 	dish_ao.mesh = dpm
-	dish_ao.material_override = _create_ao_disc_material(0.20)
+	dish_ao.material_override = _create_ao_disc_material(0.06)
 	dish_ao.position.y = CHECKER_THICKNESS * 0.5 - 0.020
 	dish_ao.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	g.add_child(dish_ao)
@@ -515,7 +515,7 @@ func _create_checker_node(outer_color: Color, inner_color: Color) -> Node3D:
 	var bpm := PlaneMesh.new()
 	bpm.size = Vector2(CHECKER_RADIUS * 2.45, CHECKER_RADIUS * 2.45)
 	base_ao.mesh = bpm
-	base_ao.material_override = _create_ao_disc_material(0.32)
+	base_ao.material_override = _create_ao_disc_material(0.13)
 	base_ao.position.y = -CHECKER_THICKNESS * 0.5 + 0.004
 	base_ao.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	g.add_child(base_ao)
