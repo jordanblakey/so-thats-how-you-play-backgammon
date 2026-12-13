@@ -373,12 +373,14 @@ func _build_board_geometry() -> void:
 	var bar_mat := _make_std_mat(COL_BAR, 0.78, 0.0)
 	var tray_mat := _make_std_mat(COL_TRAY, 0.82, 0.0)
 
+	var rail_h := 0.42
+	var rail_t := 0.42
 	var play_half_w := BAR_HALF + 6.0 * POINT_PITCH
-	var total_left := -play_half_w - 0.45
-	var total_right := TRAY_X + 0.72 + 0.42
+	var total_left := -play_half_w - rail_t
+	var total_right := TRAY_X + 0.72 + rail_t
 	var total_w := total_right - total_left
 	var center_x := (total_left + total_right) * 0.5
-	var total_d := PLAY_HALF_Z * 2.0 + 0.9
+	var total_d := PLAY_HALF_Z * 2.0 + rail_t * 2.0
 
 	# Seamless warm off-white studio table plane under the board so it casts a soft grounded shadow
 	var table_plane := MeshInstance3D.new()
@@ -393,12 +395,10 @@ func _build_board_geometry() -> void:
 	_add_box(_board_group, Vector3(total_w, 0.46, total_d), Vector3(center_x, -0.23, 0.0), frame_mat)
 	_add_box(_board_group, Vector3(play_half_w * 2.0, 0.06, PLAY_HALF_Z * 2.0), Vector3(0.0, 0.03, 0.0), floor_mat, false)
 
-	var rail_h := 0.42
-	var rail_t := 0.42
 	_add_box(_board_group, Vector3(total_w, rail_h, rail_t), Vector3(center_x, rail_h * 0.5, -PLAY_HALF_Z - rail_t * 0.5), frame_mat)
 	_add_box(_board_group, Vector3(total_w, rail_h, rail_t), Vector3(center_x, rail_h * 0.5, PLAY_HALF_Z + rail_t * 0.5), frame_mat)
-	_add_box(_board_group, Vector3(rail_t, rail_h, total_d), Vector3(-play_half_w - rail_t * 0.5, rail_h * 0.5, 0.0), frame_mat)
-	_add_box(_board_group, Vector3(rail_t, rail_h, total_d), Vector3(total_right - rail_t * 0.5, rail_h * 0.5, 0.0), frame_mat)
+	_add_box(_board_group, Vector3(rail_t, rail_h, PLAY_HALF_Z * 2.0), Vector3(-play_half_w - rail_t * 0.5, rail_h * 0.5, 0.0), frame_mat)
+	_add_box(_board_group, Vector3(rail_t, rail_h, PLAY_HALF_Z * 2.0), Vector3(total_right - rail_t * 0.5, rail_h * 0.5, 0.0), frame_mat)
 
 	_add_box(_board_group, Vector3(0.36, rail_h, PLAY_HALF_Z * 2.0), Vector3(play_half_w + 0.18, rail_h * 0.5, 0.0), frame_mat)
 	_add_box(_board_group, Vector3(1.42, 0.08, PLAY_HALF_Z * 2.0), Vector3(TRAY_X, 0.04, 0.0), tray_mat, false)
