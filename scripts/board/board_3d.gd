@@ -451,8 +451,8 @@ func _build_board_geometry() -> void:
 
 func _create_ao_disc_material(inner_alpha: float = 0.28) -> StandardMaterial3D:
 	var grad := Gradient.new()
-	grad.set_color(0, Color(0.18, 0.22, 0.32, inner_alpha))
-	grad.set_color(1, Color(0.18, 0.22, 0.32, 0.0))
+	grad.set_color(0, Color(0.14, 0.24, 0.42, inner_alpha))
+	grad.set_color(1, Color(0.14, 0.24, 0.42, 0.0))
 	var tex := GradientTexture2D.new()
 	tex.gradient = grad
 	tex.fill = GradientTexture2D.FILL_RADIAL
