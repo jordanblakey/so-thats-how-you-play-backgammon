@@ -418,45 +418,82 @@ func _build_checkers_pool() -> void:
 func _create_die_node() -> Node3D:
 	var g := Node3D.new()
 	var s := 0.58
+
+	# Slightly darker outer core so cube edges always read cleanly against the bright board
 	var body := MeshInstance3D.new()
 	var bm := BoxMesh.new()
 	bm.size = Vector3(s, s, s)
 	body.mesh = bm
-	body.material_override = _make_std_mat(Color(0.97, 0.98, 0.99), 0.35, 0.0)
+	body.material_override = _make_std_mat(Color(0.64, 0.68, 0.74), 0.45, 0.0)
 	body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	g.add_child(body)
 
-	var pip_mat := _make_std_mat(COL_NAVY, 0.4, 0.0)
-	var pip_mesh := SphereMesh.new()
-	pip_mesh.radius = 0.055
-	pip_mesh.height = 0.06
-	var d := 0.145
-	var h := s * 0.5 - 0.005
+	# 6 slightly inset crisp face plates for clean minimalist edge contrast
+	var face_mat := _make_std_mat(Color(0.92, 0.935, 0.955), 0.38, 0.0)
+	var plate_mesh := BoxMesh.new()
+	plate_mesh.size = Vector3(s - 0.06, 0.016, s - 0.06)
+	var h := s * 0.5
+	var face_defs := [
+		{"pos": Vector3(0, h, 0), "rot": Vector3.ZERO},                   # +Y (1)
+		{"pos": Vector3(0, -h, 0), "rot": Vector3(PI, 0, 0)},             # -Y (6)
+		{"pos": Vector3(0, 0, h), "rot": Vector3(PI * 0.5, 0, 0)},        # +Z (2)
+		{"pos": Vector3(0, 0, -h), "rot": Vector3(-PI * 0.5, 0, 0)},      # -Z (5)
+		{"pos": Vector3(h, 0, 0), "rot": Vector3(0, 0, -PI * 0.5)},       # +X (3)
+		{"pos": Vector3(-h, 0, 0), "rot": Vector3(0, 0, PI * 0.5)},       # -X (4)
+	]
+	for fd in face_defs:
+		var plate := MeshInstance3D.new()
+		plate.mesh = plate_mesh
+		plate.material_override = face_mat
+		plate.position = fd["pos"]
+		plate.rotation = fd["rot"]
+		plate.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		g.add_child(plate)
 
-	var add_pip := func(pos: Vector3):
+	# Flat flush disc pips oriented directly along each face normal (unshaded navy for crisp clarity)
+	var pip_mat := _make_unshaded_mat(COL_NAVY, 1.0)
+	var pip_mesh := CylinderMesh.new()
+	pip_mesh.top_radius = 0.052
+	pip_mesh.bottom_radius = 0.052
+	pip_mesh.height = 0.012
+	pip_mesh.radial_segments = 20
+
+	var d := 0.135
+	var ph := h + 0.008
+
+	var add_pip := func(pos: Vector3, rot: Vector3):
 		var p := MeshInstance3D.new()
 		p.mesh = pip_mesh
 		p.material_override = pip_mat
 		p.position = pos
+		p.rotation = rot
 		p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		g.add_child(p)
 
-	add_pip.call(Vector3(0, h, 0))
+	# +Y = 1
+	add_pip.call(Vector3(0, ph, 0), Vector3.ZERO)
+	# -Y = 6
 	for px in [-d, d]:
 		for pz in [-d, 0.0, d]:
-			add_pip.call(Vector3(px, -h, pz))
-	add_pip.call(Vector3(-d, -d, h))
-	add_pip.call(Vector3(d, d, h))
+			add_pip.call(Vector3(px, -ph, pz), Vector3.ZERO)
+	# +Z = 2
+	var rx := Vector3(PI * 0.5, 0, 0)
+	add_pip.call(Vector3(-d, -d, ph), rx)
+	add_pip.call(Vector3(d, d, ph), rx)
+	# -Z = 5
 	for px in [-d, d]:
 		for py in [-d, d]:
-			add_pip.call(Vector3(px, py, -h))
-	add_pip.call(Vector3(0, 0, -h))
-	add_pip.call(Vector3(h, -d, -d))
-	add_pip.call(Vector3(h, 0, 0))
-	add_pip.call(Vector3(h, d, d))
+			add_pip.call(Vector3(px, py, -ph), rx)
+	add_pip.call(Vector3(0, 0, -ph), rx)
+	# +X = 3
+	var rz := Vector3(0, 0, PI * 0.5)
+	add_pip.call(Vector3(ph, -d, -d), rz)
+	add_pip.call(Vector3(ph, 0, 0), rz)
+	add_pip.call(Vector3(ph, d, d), rz)
+	# -X = 4
 	for py in [-d, d]:
 		for pz in [-d, d]:
-			add_pip.call(Vector3(-h, py, pz))
+			add_pip.call(Vector3(-ph, py, pz), rz)
 
 	return g
 
