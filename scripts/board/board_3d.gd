@@ -513,8 +513,8 @@ func _create_die_node(_die_index: int) -> Node3D:
 				sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 				g.add_child(sp)
 
-	# Flat flush disc pips oriented directly along each face normal
-	var pip_mat := _make_unshaded_mat(COL_NAVY, 1.0)
+	# Lit near-black disc pips oriented along each face normal so shadows affect them naturally
+	var pip_mat := _make_std_mat(Color(0.04, 0.05, 0.07), 0.35, 0.0)
 	_dice_pip_mats.append(pip_mat)
 	var pip_mesh := CylinderMesh.new()
 	pip_mesh.top_radius = 0.048
@@ -576,10 +576,10 @@ func set_dice_used_state(used_moves: int, total_moves: int) -> void:
 	for i in range(2):
 		if die_used[i]:
 			_dice_body_mats[i].albedo_color = Color(0.58, 0.62, 0.68)
-			_dice_pip_mats[i].albedo_color = Color(0.32, 0.36, 0.42)
+			_dice_pip_mats[i].albedo_color = Color(0.26, 0.29, 0.34)
 		else:
 			_dice_body_mats[i].albedo_color = Color(0.95, 0.96, 0.98)
-			_dice_pip_mats[i].albedo_color = COL_NAVY
+			_dice_pip_mats[i].albedo_color = Color(0.04, 0.05, 0.07)
 
 
 func _get_die_top_quat(value: int, yaw: float = 0.0) -> Quaternion:
