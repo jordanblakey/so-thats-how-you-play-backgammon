@@ -252,19 +252,26 @@ func _create_triangle_mesh(half_base: float, tri_len: float, thickness: float) -
 	var b1 := Vector3(half_base, thickness, 0.0)
 	var c1 := Vector3(0.0, thickness, tri_len)
 
-	# Top face (+Y)
-	st.add_vertex(a1)
-	st.add_vertex(b1)
-	st.add_vertex(c1)
-	# Side faces
-	st.add_vertex(a0); st.add_vertex(a1); st.add_vertex(b1)
-	st.add_vertex(a0); st.add_vertex(b1); st.add_vertex(b0)
-	st.add_vertex(b0); st.add_vertex(b1); st.add_vertex(c1)
-	st.add_vertex(b0); st.add_vertex(c1); st.add_vertex(c0)
-	st.add_vertex(c0); st.add_vertex(c1); st.add_vertex(a1)
-	st.add_vertex(c0); st.add_vertex(a1); st.add_vertex(a0)
+	var add_quad := func(p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, n: Vector3):
+		st.set_normal(n); st.add_vertex(p0)
+		st.set_normal(n); st.add_vertex(p1)
+		st.set_normal(n); st.add_vertex(p2)
+		st.set_normal(n); st.add_vertex(p0)
+		st.set_normal(n); st.add_vertex(p2)
+		st.set_normal(n); st.add_vertex(p3)
 
-	st.generate_normals()
+	# Flat top face (+Y) with explicit upward normal and outward (CW from +Y) winding
+	st.set_normal(Vector3.UP); st.add_vertex(a1)
+	st.set_normal(Vector3.UP); st.add_vertex(b1)
+	st.set_normal(Vector3.UP); st.add_vertex(c1)
+
+	# Flat vertical side faces with explicit outward normals
+	add_quad.call(a0, b0, b1, a1, Vector3(0.0, 0.0, -1.0))
+	var n_right := Vector3(tri_len, 0.0, half_base).normalized()
+	add_quad.call(b0, c0, c1, b1, n_right)
+	var n_left := Vector3(-tri_len, 0.0, half_base).normalized()
+	add_quad.call(c0, a0, a1, c1, n_left)
+
 	return st.commit()
 
 
