@@ -266,8 +266,9 @@ func _build_hud() -> void:
 	# TOP RIGHT: Separate Music & SFX pills
 	var tr := HBoxContainer.new()
 	tr.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	tr.offset_left = -210
-	tr.offset_right = -16
+	tr.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	tr.offset_left = -240
+	tr.offset_right = -18
 	tr.offset_top = 14
 	tr.alignment = BoxContainer.ALIGNMENT_END
 	tr.add_theme_constant_override("separation", 8)

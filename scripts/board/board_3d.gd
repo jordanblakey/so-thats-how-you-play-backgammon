@@ -10,19 +10,19 @@ const TRAY_X := 7.98
 const CHECKER_RADIUS := 0.43
 const CHECKER_THICKNESS := 0.22
 
-# Calibrated minimalist palette matching the web screenshots under balanced lighting
-const COL_BG := Color(0.925, 0.941, 0.961)
-const COL_FRAME := Color(0.96, 0.965, 0.975)
-const COL_FLOOR := Color(0.90, 0.915, 0.932)
-const COL_HOME_FLOOR := Color(0.96, 0.895, 0.905)
-const COL_BAR := Color(0.855, 0.875, 0.90)
-const COL_TRAY := Color(0.885, 0.90, 0.92)
-const COL_POINT_TEAL := Color(0.11, 0.62, 0.56)
-const COL_POINT_AMBER := Color(0.92, 0.72, 0.16)
-const COL_CORAL := Color(0.88, 0.18, 0.31)
-const COL_CORAL_INNER := Color(0.94, 0.34, 0.44)
-const COL_NAVY := Color(0.09, 0.12, 0.18)
-const COL_NAVY_INNER := Color(0.15, 0.20, 0.28)
+# Calibrated minimalist palette tuned so nothing clips to white in GL Compatibility
+const COL_BG := Color(0.915, 0.933, 0.953)
+const COL_FRAME := Color(0.84, 0.86, 0.885)
+const COL_FLOOR := Color(0.76, 0.785, 0.815)
+const COL_HOME_FLOOR := Color(0.86, 0.77, 0.78)
+const COL_BAR := Color(0.70, 0.725, 0.76)
+const COL_TRAY := Color(0.72, 0.745, 0.78)
+const COL_POINT_TEAL := Color(0.14, 0.61, 0.56)
+const COL_POINT_AMBER := Color(0.86, 0.70, 0.22)
+const COL_CORAL := Color(0.88, 0.22, 0.34)
+const COL_CORAL_INNER := Color(0.93, 0.38, 0.48)
+const COL_NAVY := Color(0.10, 0.14, 0.21)
+const COL_NAVY_INNER := Color(0.17, 0.22, 0.31)
 const COL_SELECT := Color(0.145, 0.388, 0.922)
 const COL_DEST := Color(0.16, 0.56, 0.95)
 const COL_HINT := Color(0.545, 0.361, 0.965)
@@ -68,8 +68,8 @@ var _current_board: Dictionary = {}
 var _home_highlight_visible := false
 var _movement_path_visible := false
 
-var _base_cam_pos := Vector3(0.55, 18.2, 6.2)
-var _base_cam_target := Vector3(0.55, 0.0, 0.25)
+var _base_cam_pos := Vector3(0.55, 21.0, 7.0)
+var _base_cam_target := Vector3(0.55, 0.0, -0.35)
 
 var _checker_mesh_cache: ArrayMesh = null
 
@@ -111,26 +111,26 @@ func _setup_environment_and_lights() -> void:
 	# Balanced, soft studio lighting so white surfaces stay clean and colors stay rich
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.94, 0.95, 0.98)
-	env.ambient_light_energy = 0.26
-	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
-	env.tonemap_exposure = 0.90
+	env.ambient_light_energy = 0.22
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_exposure = 0.92
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
 
 	var key := DirectionalLight3D.new()
 	key.light_color = Color(1.0, 0.99, 0.98)
-	key.light_energy = 0.62
+	key.light_energy = 0.52
 	key.shadow_enabled = true
 	key.shadow_bias = 0.03
-	key.shadow_opacity = 0.42
+	key.shadow_opacity = 0.45
 	key.position = Vector3(5.5, 19.0, 8.5)
 	key.look_at_from_position(key.position, Vector3.ZERO, Vector3.UP)
 	add_child(key)
 
 	var fill := DirectionalLight3D.new()
 	fill.light_color = Color(0.88, 0.94, 1.0)
-	fill.light_energy = 0.10
+	fill.light_energy = 0.08
 	fill.shadow_enabled = false
 	fill.position = Vector3(-9.0, 10.0, -7.0)
 	fill.look_at_from_position(fill.position, Vector3.ZERO, Vector3.UP)
@@ -292,13 +292,13 @@ func _build_lathe_checker_mesh() -> ArrayMesh:
 			var v01 := Vector3(cos(a1) * p0.x, p0.y, sin(a1) * p0.x)
 			var v10 := Vector3(cos(a0) * p1.x, p1.y, sin(a0) * p1.x)
 			var v11 := Vector3(cos(a1) * p1.x, p1.y, sin(a1) * p1.x)
-			# Outward-facing winding
+			# Outward-facing winding (clockwise around +Y in Godot)
 			st.add_vertex(v00)
+			st.add_vertex(v11)
 			st.add_vertex(v10)
-			st.add_vertex(v11)
 			st.add_vertex(v00)
-			st.add_vertex(v11)
 			st.add_vertex(v01)
+			st.add_vertex(v11)
 
 	st.generate_normals()
 	return st.commit()
@@ -600,8 +600,8 @@ func _build_home_board_highlight() -> void:
 
 ## Builds the coral counter-clockwise tutorial movement path with arrowheads (matching Lesson 1 screenshot).
 func _build_movement_path() -> void:
-	var mat := _make_unshaded_mat(COL_PATH_CORAL, 0.88)
-	var y := 0.145
+	var mat := _make_unshaded_mat(COL_PATH_CORAL, 0.92)
+	var y := 0.28 # Above the center bar (0.24) so the path flows cleanly across it
 	var z_top := -1.85
 	var z_bot := 1.85
 	var x_right := 5.6
