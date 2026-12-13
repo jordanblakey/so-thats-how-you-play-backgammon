@@ -628,7 +628,7 @@ func _build_dice() -> void:
 		_dice_group.add_child(d)
 		_dice_nodes.append(d)
 
-		var ring := _create_ring(0.43, 0.55, COL_DEST, 0.68)
+		var ring := _create_ring(0.43, 0.55, COL_DEST, 0.82)
 		ring.position = Vector3(rest_x, 0.095, 0.0)
 		ring.visible = false
 		_highlights_group.add_child(ring)
@@ -662,24 +662,24 @@ func _build_highlights() -> void:
 			var top := is_top_point(pt)
 			pos = Vector3(get_point_x(pt), 0.105, (-PLAY_HALF_Z + 0.58) if top else (PLAY_HALF_Z - 0.58))
 
-		var sr := _create_ring(0.42, 0.53, COL_DEST, 0.65)
+		var sr := _create_ring(0.42, 0.53, COL_DEST, 0.80)
 		sr.position = pos
 		sr.visible = false
 		_highlights_group.add_child(sr)
 		_source_highlights[pt] = sr
 
 		if pt <= 24:
-			var dr := _create_ring(0.34, 0.52, COL_DEST, 0.68)
+			var dr := _create_ring(0.34, 0.52, COL_DEST, 0.82)
 			dr.position = pos + Vector3(0.0, 0.02, 0.0)
 			dr.visible = false
 			_highlights_group.add_child(dr)
 			_dest_highlights[pt] = dr
 
-	_selected_ring = _create_ring(0.44, 0.59, COL_SELECT, 0.80)
+	_selected_ring = _create_ring(0.44, 0.59, COL_SELECT, 0.90)
 	_selected_ring.visible = false
 	_highlights_group.add_child(_selected_ring)
 
-	_hover_ring = _create_ring(0.43, 0.55, COL_DEST, 0.60)
+	_hover_ring = _create_ring(0.43, 0.55, COL_DEST, 0.75)
 	_hover_ring.visible = false
 	_highlights_group.add_child(_hover_ring)
 
@@ -693,7 +693,7 @@ func _build_highlights() -> void:
 	_bearoff_highlight.visible = false
 
 	for _i in range(2):
-		var hr := _create_ring(0.43, 0.58, COL_DEST, 0.72)
+		var hr := _create_ring(0.43, 0.58, COL_DEST, 0.85)
 		hr.visible = false
 		_hint_group.add_child(hr)
 		_hint_rings.append(hr)
