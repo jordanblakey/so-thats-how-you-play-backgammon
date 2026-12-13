@@ -282,23 +282,29 @@ func _create_triangle_mesh(half_base: float, tri_len: float, thickness: float) -
 func _build_lathe_checker_mesh() -> ArrayMesh:
 	var r := CHECKER_RADIUS
 	var h := CHECKER_THICKNESS * 0.5
-	# Smooth multi-point rounded bevel profile (bottom fillet -> vertical edge -> rounded top lip -> smooth recess)
+	# High-subdivision rounded bevel profile (smooth outer fillets + crisp satin recess)
 	var profile: Array[Vector2] = [
 		Vector2(0.001, -h),
-		Vector2(r - 0.06, -h),
-		Vector2(r - 0.03, -h + 0.012),
-		Vector2(r - 0.008, -h + 0.035),
-		Vector2(r, -h + 0.065),
-		Vector2(r, h - 0.065),
-		Vector2(r - 0.008, h - 0.035),
-		Vector2(r - 0.03, h - 0.012),
-		Vector2(r - 0.06, h),
-		Vector2(r * 0.72, h),
-		Vector2(r * 0.67, h - 0.008),
-		Vector2(r * 0.63, h - 0.028),
+		Vector2(r - 0.068, -h),
+		Vector2(r - 0.048, -h + 0.004),
+		Vector2(r - 0.030, -h + 0.013),
+		Vector2(r - 0.015, -h + 0.027),
+		Vector2(r - 0.005, -h + 0.045),
+		Vector2(r, -h + 0.068),
+		Vector2(r, h - 0.068),
+		Vector2(r - 0.005, h - 0.045),
+		Vector2(r - 0.015, h - 0.027),
+		Vector2(r - 0.030, h - 0.013),
+		Vector2(r - 0.048, h - 0.004),
+		Vector2(r - 0.068, h),
+		Vector2(r * 0.73, h),
+		Vector2(r * 0.70, h - 0.003),
+		Vector2(r * 0.67, h - 0.010),
+		Vector2(r * 0.645, h - 0.020),
+		Vector2(r * 0.625, h - 0.028),
 		Vector2(0.001, h - 0.028),
 	]
-	var segs := 48
+	var segs := 72
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 
@@ -422,26 +428,26 @@ func _create_checker_node(outer_color: Color, inner_color: Color) -> Node3D:
 
 	var body := MeshInstance3D.new()
 	body.mesh = _checker_mesh_cache
-	var outer_mat := _make_std_mat(outer_color, 0.24, 0.06)
+	var outer_mat := _make_std_mat(outer_color, 0.42, 0.03)
 	outer_mat.clearcoat_enabled = true
-	outer_mat.clearcoat = 0.45
-	outer_mat.clearcoat_roughness = 0.22
+	outer_mat.clearcoat = 0.20
+	outer_mat.clearcoat_roughness = 0.45
 	body.material_override = outer_mat
 	body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	g.add_child(body)
 
-	# Recessed flat inner cap for tactile ring contrast (matching semigloss finish)
+	# Recessed flat inner cap for tactile ring contrast (matching soft satin finish)
 	var cap := MeshInstance3D.new()
 	var cap_m := CylinderMesh.new()
 	cap_m.top_radius = CHECKER_RADIUS * 0.61
 	cap_m.bottom_radius = CHECKER_RADIUS * 0.61
 	cap_m.height = 0.014
-	cap_m.radial_segments = 36
+	cap_m.radial_segments = 64
 	cap.mesh = cap_m
-	var cap_mat := _make_std_mat(inner_color, 0.28, 0.04)
+	var cap_mat := _make_std_mat(inner_color, 0.48, 0.02)
 	cap_mat.clearcoat_enabled = true
-	cap_mat.clearcoat = 0.35
-	cap_mat.clearcoat_roughness = 0.25
+	cap_mat.clearcoat = 0.14
+	cap_mat.clearcoat_roughness = 0.48
 	cap.material_override = cap_mat
 	cap.position.y = CHECKER_THICKNESS * 0.5 - 0.028
 	cap.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
