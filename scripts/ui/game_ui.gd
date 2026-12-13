@@ -314,12 +314,12 @@ func _build_hud() -> void:
 	tl.add_theme_constant_override("separation", 8)
 	_hud_root.add_child(tl)
 
-	var menu_btn := _make_button("← Menu", Color.WHITE, COL_NAVY, 12, 999, COL_BORDER, 1, 14, 7)
+	var menu_btn := _make_button("← Menu", Color.WHITE, COL_NAVY, 12, 999, Color.TRANSPARENT, 0, 14, 7)
 	menu_btn.pressed.connect(func(): back_to_menu_requested.emit())
 	tl.add_child(menu_btn)
 
 	var mode_pill := PanelContainer.new()
-	mode_pill.add_theme_stylebox_override("panel", _make_style(Color.WHITE, 999, COL_BORDER, 1, 14, 7, true))
+	mode_pill.add_theme_stylebox_override("panel", _make_style(Color.WHITE, 999, Color.TRANSPARENT, 0, 14, 7, true))
 	_hud_mode_lbl = _make_label("Lesson 1 of 4 · Board & Movement", 12, COL_NAVY)
 	mode_pill.add_child(_hud_mode_lbl)
 	tl.add_child(mode_pill)
@@ -335,11 +335,11 @@ func _build_hud() -> void:
 	tr.add_theme_constant_override("separation", 8)
 	_hud_root.add_child(tr)
 
-	_btn_music = _make_button("Music Off", Color.WHITE, COL_MUTED, 12, 999, COL_BORDER, 1, 13, 7)
+	_btn_music = _make_button("Music Off", Color.WHITE, COL_MUTED, 12, 999, Color.TRANSPARENT, 0, 13, 7)
 	_btn_music.pressed.connect(func(): toggle_music_mute_requested.emit())
 	tr.add_child(_btn_music)
 
-	_btn_mute = _make_button("SFX On", Color.WHITE, COL_NAVY, 12, 999, COL_BORDER, 1, 13, 7)
+	_btn_mute = _make_button("SFX On", Color.WHITE, COL_NAVY, 12, 999, Color.TRANSPARENT, 0, 13, 7)
 	_btn_mute.pressed.connect(func(): toggle_mute_requested.emit())
 	tr.add_child(_btn_mute)
 
@@ -356,7 +356,7 @@ func _build_hud() -> void:
 	tc_wrap.add_child(pill_center)
 
 	var status_pill := PanelContainer.new()
-	status_pill.add_theme_stylebox_override("panel", _make_style(Color.WHITE, 999, COL_BORDER, 1, 16, 6, true))
+	status_pill.add_theme_stylebox_override("panel", _make_style(Color.WHITE, 999, Color.TRANSPARENT, 0, 16, 6, true))
 	pill_center.add_child(status_pill)
 
 	var shb := HBoxContainer.new()
