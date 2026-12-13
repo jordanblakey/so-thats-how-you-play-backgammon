@@ -667,6 +667,7 @@ func _create_ring(inner_r: float, outer_r: float, color: Color, alpha: float) ->
 	mi.mesh = tm
 	mi.scale = Vector3(1.0, 0.18, 1.0)
 	var rmat := _make_unshaded_mat(color, alpha)
+	rmat.no_depth_test = true
 	rmat.render_priority = 2
 	mi.material_override = rmat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
