@@ -810,7 +810,8 @@ func _build_movement_path() -> void:
 	dm.bottom_radius = 0.14
 	dm.height = 0.024
 	dot.mesh = dm
-	dot.material_override = coral_mat
+	dot.material_override = _make_unshaded_mat(COL_CORAL, 1.0)
+	(dot.material_override as StandardMaterial3D).render_priority = 4
 	dot.position = Vector3(start_x, path_y + 0.002, -lane_z)
 	dot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_movement_path_group.add_child(dot)
@@ -819,7 +820,7 @@ func _build_movement_path() -> void:
 	var chev_front_mesh := _create_chevron_mesh(0.21, -0.20, 0.27, -0.05, 0.018)
 	var chev_back_mat := _make_unshaded_mat(Color.WHITE, 0.98)
 	chev_back_mat.render_priority = 5
-	var chev_front_mat := _make_unshaded_mat(COL_PATH_CORAL, 1.0)
+	var chev_front_mat := _make_unshaded_mat(COL_CORAL, 1.0)
 	chev_front_mat.render_priority = 6
 
 	_movement_chevrons.clear()
