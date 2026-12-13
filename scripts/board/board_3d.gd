@@ -122,7 +122,7 @@ func _setup_environment_and_lights() -> void:
 
 	var key := DirectionalLight3D.new()
 	key.light_color = Color(1.0, 0.99, 0.98)
-	key.light_energy = 0.33
+	key.light_energy = 0.24
 	key.shadow_enabled = true
 	key.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	key.directional_shadow_max_distance = 31.0
@@ -137,7 +137,7 @@ func _setup_environment_and_lights() -> void:
 
 	var fill := DirectionalLight3D.new()
 	fill.light_color = Color(0.88, 0.94, 1.0)
-	fill.light_energy = 0.04
+	fill.light_energy = 0.015
 	fill.shadow_enabled = false
 	fill.position = Vector3(-9.0, 10.0, -7.0)
 	fill.look_at_from_position(fill.position, Vector3.ZERO, Vector3.UP)
