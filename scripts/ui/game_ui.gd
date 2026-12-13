@@ -44,13 +44,26 @@ class DiePipIcon extends Control:
 	var border_color := Color(0.145, 0.388, 0.922)
 	var bg_color := Color(0.93, 0.97, 1.0)
 	var pip_color := Color(0.145, 0.388, 0.922)
+	var is_active := false
+	var pulse_amount := 0.0
 
 	func _init(die_value: int = 0) -> void:
 		value = die_value
-		custom_minimum_size = Vector2(28, 28)
+		custom_minimum_size = Vector2(30, 30)
 
 	func _draw() -> void:
-		var rect := Rect2(Vector2(1, 1), size - Vector2(2, 2))
+		# Outer pulsing blue halo border drawn crisp in vector coords (no bitmap scaling!)
+		if is_active:
+			var expand := 1.0 + pulse_amount * 2.2
+			var halo_alpha := 0.45 - pulse_amount * 0.25
+			var halo := StyleBoxFlat.new()
+			halo.bg_color = Color.TRANSPARENT
+			halo.border_color = Color(border_color.r, border_color.g, border_color.b, halo_alpha)
+			halo.set_border_width_all(2)
+			halo.set_corner_radius_all(8)
+			halo.draw(get_canvas_item(), Rect2(Vector2(2 - expand, 2 - expand), size - Vector2(4 - expand * 2.0, 4 - expand * 2.0)))
+
+		var rect := Rect2(Vector2(2, 2), size - Vector2(4, 4))
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = bg_color
 		sb.border_color = border_color
@@ -59,12 +72,12 @@ class DiePipIcon extends Control:
 		sb.draw(get_canvas_item(), rect)
 
 		if value < 1 or value > 6:
-			draw_line(Vector2(9, 14), Vector2(19, 14), pip_color, 2.0)
+			draw_line(Vector2(10, 15), Vector2(20, 15), pip_color, 2.0)
 			return
 
 		var c := size * 0.5
-		var o := 6.2
-		var r := 2.3
+		var o := 6.0
+		var r := 2.2
 		var pts: Array[Vector2] = []
 		match value:
 			1: pts = [c]
@@ -119,10 +132,10 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_pulse_time += delta
-	if _active_die_icon != null and is_instance_valid(_active_die_icon):
-		var s := 1.0 + sin(_pulse_time * 4.5) * 0.075
-		_active_die_icon.pivot_offset = _active_die_icon.size * 0.5
-		_active_die_icon.scale = Vector2(s, s)
+	if _active_die_icon != null and is_instance_valid(_active_die_icon) and _active_die_icon is DiePipIcon:
+		var d_icon := _active_die_icon as DiePipIcon
+		d_icon.pulse_amount = 0.5 + 0.5 * sin(_pulse_time * 5.0)
+		d_icon.queue_redraw()
 
 
 func _make_style(bg: Color, radius: int, border: Color = Color.TRANSPARENT, border_w: int = 0, pad_h: int = 16, pad_v: int = 10, shadow: bool = true) -> StyleBoxFlat:
@@ -515,8 +528,9 @@ func _rebuild_dice_pills(remaining_dice: Array, rolled_dice: Array = []) -> void
 		if rem_idx >= 0:
 			rem_copy.remove_at(rem_idx)
 			if not active_assigned:
-				# Next die to play: pulsing blue border + blue pips
+				# Next die to play: crisp die with pulsing blue outer border
 				active_assigned = true
+				chip.is_active = true
 				chip.border_color = COL_BLUE
 				chip.bg_color = Color(0.93, 0.97, 1.0)
 				chip.pip_color = COL_BLUE

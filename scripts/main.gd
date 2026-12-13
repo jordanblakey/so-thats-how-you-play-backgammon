@@ -670,8 +670,11 @@ func _refresh_all() -> void:
 	var rolled_expanded: Array = []
 	if dice.size() >= 2:
 		rolled_expanded = BackgammonRules.expand_dice(dice[0], dice[1])
-	var used_count := maxi(0, rolled_expanded.size() - remaining_dice.size())
-	board_3d.set_dice_used_state(used_count, rolled_expanded.size())
+	if phase == "await_roll":
+		board_3d.set_dice_used_state(0, 0)
+	else:
+		var used_count := maxi(0, rolled_expanded.size() - remaining_dice.size())
+		board_3d.set_dice_used_state(used_count, rolled_expanded.size())
 	ui.update_hud(
 		mode_label,
 		BackgammonRules.get_pip_count(board, BackgammonRules.PLAYER_HUMAN),
