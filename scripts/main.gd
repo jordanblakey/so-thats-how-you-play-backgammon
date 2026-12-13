@@ -273,10 +273,25 @@ func continue_campaign() -> void:
 	ui.show_hud()
 
 	if turn == BackgammonRules.PLAYER_HUMAN and phase == "await_move":
-		legal_moves = BackgammonRules.get_legal_first_moves(board, turn, remaining_dice)
-		banner_text = "Welcome back! Finish your remaining moves."
-		board_3d.set_dice_roll_ready(false)
-		ui.show_turn_toast("MATCH RESUMED", String(MATCH_NAMES[campaign_match]["label"]), "Turn %d · Your move" % turn_count, "info", 1350)
+		if remaining_dice.is_empty():
+			phase = "ai_thinking"
+			legal_moves = []
+			banner_text = "Welcome back! Turn passes to Navy."
+			board_3d.set_dice_roll_ready(false)
+			ui.show_turn_toast("MATCH RESUMED", String(MATCH_NAMES[campaign_match]["label"]), "Turn passes to Navy", "info", 1300)
+			_schedule(0.65, _start_ai_turn)
+		else:
+			legal_moves = BackgammonRules.get_legal_first_moves(board, turn, remaining_dice)
+			if legal_moves.is_empty():
+				phase = "ai_thinking"
+				banner_text = "Welcome back! No legal moves left — passing turn to Navy."
+				board_3d.set_dice_roll_ready(false)
+				ui.show_turn_toast("MATCH RESUMED", String(MATCH_NAMES[campaign_match]["label"]), "Turn passes to Navy", "info", 1300)
+				_schedule(0.75, _start_ai_turn)
+			else:
+				banner_text = "Welcome back! Finish your remaining moves."
+				board_3d.set_dice_roll_ready(false)
+				ui.show_turn_toast("MATCH RESUMED", String(MATCH_NAMES[campaign_match]["label"]), "Turn %d · Your move" % turn_count, "info", 1350)
 	elif turn == BackgammonRules.PLAYER_HUMAN:
 		phase = "await_roll"
 		legal_moves = []
@@ -423,6 +438,8 @@ func _execute_player_move(move: Dictionary) -> void:
 		return
 
 	if remaining_dice.is_empty():
+		turn = BackgammonRules.PLAYER_AI
+		phase = "ai_thinking"
 		_persist_active_match()
 		_schedule(0.45, _start_ai_turn)
 	else:
@@ -436,6 +453,9 @@ func _execute_player_move(move: Dictionary) -> void:
 				"skip",
 				1900
 			)
+			turn = BackgammonRules.PLAYER_AI
+			phase = "ai_thinking"
+			_persist_active_match()
 			_refresh_all()
 			_schedule(1.0, _start_ai_turn)
 			return
