@@ -422,6 +422,8 @@ func _build_hud() -> void:
 
 	var pip_vb := VBoxContainer.new()
 	pip_vb.add_theme_constant_override("separation", -1)
+	pip_vb.alignment = BoxContainer.ALIGNMENT_CENTER
+	pip_vb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var pip_row := HBoxContainer.new()
 	pip_row.add_theme_constant_override("separation", 5)
 	pip_row.alignment = BoxContainer.ALIGNMENT_BEGIN
