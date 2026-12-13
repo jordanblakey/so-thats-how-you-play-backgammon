@@ -125,12 +125,12 @@ func _setup_environment_and_lights() -> void:
 	key.light_energy = 0.28
 	key.shadow_enabled = true
 	key.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-	key.directional_shadow_max_distance = 40.0
+	key.directional_shadow_max_distance = 31.0
 	key.directional_shadow_fade_start = 1.0
-	key.shadow_bias = 0.015
-	key.shadow_normal_bias = 0.05
+	key.shadow_bias = 0.012
+	key.shadow_normal_bias = 0.04
 	key.shadow_opacity = 0.78
-	key.shadow_blur = 1.2
+	key.shadow_blur = 0.85
 	key.position = Vector3(7.0, 16.0, 9.5)
 	key.look_at_from_position(key.position, Vector3.ZERO, Vector3.UP)
 	add_child(key)
