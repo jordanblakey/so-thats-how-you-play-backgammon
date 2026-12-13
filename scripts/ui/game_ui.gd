@@ -281,7 +281,7 @@ func _build_title_screen() -> void:
 	var badge_center := CenterContainer.new()
 	_title_badge_pill = PanelContainer.new()
 	_title_badge_pill.add_theme_stylebox_override("panel", _make_style(COL_AMBER_BG, 999, COL_AMBER, 1, 14, 4, false))
-	var badge_lbl := _make_label("★ CAMPAIGN CHAMPION ★", 10, Color(0.62, 0.41, 0.04), true)
+	var badge_lbl := _make_label("CAMPAIGN CHAMPION", 10, Color(0.62, 0.41, 0.04), true)
 	_title_badge_pill.add_child(badge_lbl)
 	badge_center.add_child(_title_badge_pill)
 	_title_badge_pill.visible = false
@@ -353,7 +353,7 @@ func _build_hud() -> void:
 	tl.add_theme_constant_override("separation", 8)
 	_hud_root.add_child(tl)
 
-	var menu_btn := _make_button("← Menu", Color.WHITE, COL_NAVY, 10, 999, Color.TRANSPARENT, 0, 11, 5)
+	var menu_btn := _make_button("< Menu", Color.WHITE, COL_NAVY, 10, 999, Color.TRANSPARENT, 0, 11, 5)
 	menu_btn.pressed.connect(func(): back_to_menu_requested.emit())
 	tl.add_child(menu_btn)
 
@@ -739,7 +739,7 @@ func show_title(save: Dictionary, active_match, history: Array) -> void:
 
 	_title_badge_pill.visible = bool(save.get("victory_badge", false))
 	_title_continue_btn.visible = active_match != null
-	_title_learn_btn.text = "Learn to Play (4 Lessons)  ✓ Done" if bool(save.get("tutorial_completed", false)) else "Learn to Play (4 Lessons)"
+	_title_learn_btn.text = "Learn to Play (4 Lessons)  [Done]" if bool(save.get("tutorial_completed", false)) else "Learn to Play (4 Lessons)"
 	_title_assist_btn.text = "Assist Indicators: ON" if bool(save.get("assist_indicators", true)) else "Assist Indicators: OFF"
 	_title_history_btn.text = "Match History (%d)" % history.size()
 
@@ -750,7 +750,7 @@ func show_title(save: Dictionary, active_match, history: Array) -> void:
 		var m := i + 1
 		var b := _title_campaign_btns[i]
 		b.disabled = m > highest
-		b.text = ("✓ " if completed.has(m) else "") + base_labels[i]
+		b.text = ("[Done] " if completed.has(m) else "") + base_labels[i]
 
 
 func show_hud() -> void:
