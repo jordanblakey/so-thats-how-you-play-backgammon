@@ -796,63 +796,102 @@ func set_assist_indicators(enabled: bool) -> void:
 			_source_highlights[k].visible = false
 
 
+func _sync_checker_pool(pool: Array[Node3D], target_slots: Array[Dictionary], animate: bool) -> void:
+	if not animate:
+		for i in range(pool.size()):
+			var node := pool[i]
+			if i < target_slots.size():
+				node.visible = true
+				node.position = target_slots[i]["pos"]
+				node.rotation = target_slots[i]["rot"]
+			else:
+				node.visible = false
+		return
+
+	# Match already-occupied slots first so moving one checker past another never shifts pool indices!
+	var unmatched_nodes: Array[Node3D] = []
+	var used_slot := PackedByteArray()
+	used_slot.resize(target_slots.size())
+	used_slot.fill(0)
+
+	# Build a quick map of each node's effective resting position (end of active anim if mid-flight)
+	var active_end: Dictionary = {}
+	for a in _active_anims:
+		active_end[a["node"]] = a["end"]
+
+	for node in pool:
+		if not node.visible:
+			unmatched_nodes.append(node)
+			continue
+		var cur_pos: Vector3 = active_end.get(node, node.position)
+		var matched_idx := -1
+		var best_dist := 0.18
+		for s in range(target_slots.size()):
+			if used_slot[s] != 0:
+				continue
+			var d := cur_pos.distance_to(target_slots[s]["pos"])
+			if d < best_dist:
+				best_dist = d
+				matched_idx = s
+		if matched_idx >= 0:
+			used_slot[matched_idx] = 1
+			# Keep stationary checker right where it belongs
+			if not active_end.has(node):
+				node.position = target_slots[matched_idx]["pos"]
+				node.rotation = target_slots[matched_idx]["rot"]
+		else:
+			unmatched_nodes.append(node)
+
+	# Animate only the unmatched checkers into the newly occupied slots
+	var remaining_slots: Array[Dictionary] = []
+	for s in range(target_slots.size()):
+		if used_slot[s] == 0:
+			remaining_slots.append(target_slots[s])
+
+	for i in range(unmatched_nodes.size()):
+		var node := unmatched_nodes[i]
+		if i < remaining_slots.size():
+			_place_checker(node, remaining_slots[i], true, 0.0)
+		else:
+			node.visible = false
+
+
 func sync_board(board: Dictionary, animate: bool = false) -> void:
 	_current_board = BackgammonRules.clone_board(board)
-	var p_idx := 0
-	var a_idx := 0
+	var p_slots: Array[Dictionary] = []
+	var a_slots: Array[Dictionary] = []
 	var pts: Array = board["points"]
 
 	for pt in range(1, 25):
 		var v := int(pts[pt])
 		if v > 0:
 			for s in range(v):
-				if p_idx >= _player_checkers.size():
-					break
-				_place_checker(_player_checkers[p_idx], _get_checker_slot(pt, s), animate, 0.0)
-				p_idx += 1
+				p_slots.append(_get_checker_slot(pt, s))
 		elif v < 0:
 			for s in range(-v):
-				if a_idx >= _ai_checkers.size():
-					break
-				_place_checker(_ai_checkers[a_idx], _get_checker_slot(pt, s), animate, 0.0)
-				a_idx += 1
+				a_slots.append(_get_checker_slot(pt, s))
 
 	for s in range(int(board["bar_player"])):
-		if p_idx >= _player_checkers.size():
-			break
-		_place_checker(_player_checkers[p_idx], _get_bar_slot(BackgammonRules.PLAYER_HUMAN, s), animate, 0.0)
-		p_idx += 1
-
+		p_slots.append(_get_bar_slot(BackgammonRules.PLAYER_HUMAN, s))
 	for s in range(int(board["bar_ai"])):
-		if a_idx >= _ai_checkers.size():
-			break
-		_place_checker(_ai_checkers[a_idx], _get_bar_slot(BackgammonRules.PLAYER_AI, s), animate, 0.0)
-		a_idx += 1
-
+		a_slots.append(_get_bar_slot(BackgammonRules.PLAYER_AI, s))
 	for s in range(int(board["off_player"])):
-		if p_idx >= _player_checkers.size():
-			break
-		_place_checker(_player_checkers[p_idx], _get_bearoff_slot(BackgammonRules.PLAYER_HUMAN, s), animate, 0.0)
-		p_idx += 1
-
+		p_slots.append(_get_bearoff_slot(BackgammonRules.PLAYER_HUMAN, s))
 	for s in range(int(board["off_ai"])):
-		if a_idx >= _ai_checkers.size():
-			break
-		_place_checker(_ai_checkers[a_idx], _get_bearoff_slot(BackgammonRules.PLAYER_AI, s), animate, 0.0)
-		a_idx += 1
+		a_slots.append(_get_bearoff_slot(BackgammonRules.PLAYER_AI, s))
 
-	while p_idx < _player_checkers.size():
-		_player_checkers[p_idx].visible = false
-		p_idx += 1
-	while a_idx < _ai_checkers.size():
-		_ai_checkers[a_idx].visible = false
-		a_idx += 1
+	_sync_checker_pool(_player_checkers, p_slots, animate)
+	_sync_checker_pool(_ai_checkers, a_slots, animate)
 
 
 func _place_checker(node: Node3D, slot: Dictionary, animate: bool, delay: float) -> void:
 	node.visible = true
 	var target_pos: Vector3 = slot["pos"]
 	var target_rot: Vector3 = slot["rot"]
+	# Cancel any existing animation on this same checker before starting a new one
+	for i in range(_active_anims.size() - 1, -1, -1):
+		if _active_anims[i]["node"] == node:
+			_active_anims.remove_at(i)
 	if not animate or node.position.distance_to(target_pos) < 0.05:
 		node.position = target_pos
 		node.rotation = target_rot
