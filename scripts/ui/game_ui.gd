@@ -97,10 +97,12 @@ var _hud_turn_lbl: Label
 var _hud_dice_box: HBoxContainer
 var _active_die_icon: Control = null
 var _pulse_time := 0.0
-var _hud_pips_lbl: Label
+var _hud_you_pip_lbl: Label
+var _hud_ai_pip_lbl: Label
 var _hud_banner_panel: PanelContainer
+var _hud_banner_thumb_wrap: PanelContainer
 var _hud_banner_thumb: TextureRect
-var _hud_banner_lbl: Label
+var _hud_banner_lbl: RichTextLabel
 var _btn_music: Button
 var _btn_mute: Button
 var _btn_roll: Button
@@ -375,39 +377,74 @@ func _build_hud() -> void:
 	_hud_dice_box.add_theme_constant_override("separation", 5)
 	shb.add_child(_hud_dice_box)
 
+	# Subtle vertical divider between dice and Spaces to Win
+	var divider := ColorRect.new()
+	divider.custom_minimum_size = Vector2(1, 24)
+	divider.color = Color(0.886, 0.910, 0.941)
+	divider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	shb.add_child(divider)
+
 	var pip_vb := VBoxContainer.new()
-	pip_vb.add_theme_constant_override("separation", -2)
-	_hud_pips_lbl = _make_label("Spaces to Win:  ● You 48  ·  ● AI 48", 11, COL_NAVY, true)
-	pip_vb.add_child(_hud_pips_lbl)
+	pip_vb.add_theme_constant_override("separation", -1)
+	var pip_row := HBoxContainer.new()
+	pip_row.add_theme_constant_override("separation", 5)
+	pip_row.alignment = BoxContainer.ALIGNMENT_BEGIN
+	pip_row.add_child(_make_label("Spaces to Win:", 11, COL_MUTED))
+	var you_dot := _make_dot(COL_CORAL, 8.0)
+	you_dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	pip_row.add_child(you_dot)
+	_hud_you_pip_lbl = _make_label("You 167", 11, COL_NAVY)
+	pip_row.add_child(_hud_you_pip_lbl)
+	pip_row.add_child(_make_label("·", 11, COL_MUTED))
+	var ai_dot := _make_dot(COL_NAVY, 8.0)
+	ai_dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	pip_row.add_child(ai_dot)
+	_hud_ai_pip_lbl = _make_label("AI 167", 11, COL_NAVY)
+	pip_row.add_child(_hud_ai_pip_lbl)
+	pip_vb.add_child(pip_row)
 	var pip_sub := _make_label("Lower = closer to winning", 9, COL_MUTED)
 	pip_vb.add_child(pip_sub)
 	shb.add_child(pip_vb)
 
-	# Instruction Banner Card with teal border & illustration thumbnail
+	# Instruction Banner Card with teal border, framed thumbnail, and rich BBCode text
 	var banner_center := CenterContainer.new()
 	banner_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tc_wrap.add_child(banner_center)
 
 	_hud_banner_panel = PanelContainer.new()
-	_hud_banner_panel.custom_minimum_size = Vector2(560, 0)
-	_hud_banner_panel.add_theme_stylebox_override("panel", _make_style(Color(0.95, 0.995, 0.99, 0.96), 14, COL_TEAL, 1, 14, 9, true))
+	_hud_banner_panel.custom_minimum_size = Vector2(360, 0)
+	_hud_banner_panel.add_theme_stylebox_override("panel", _make_style(Color(0.955, 0.996, 0.990, 0.97), 14, COL_TEAL, 1, 12, 8, true))
 	banner_center.add_child(_hud_banner_panel)
 
 	var bhb := HBoxContainer.new()
 	bhb.add_theme_constant_override("separation", 12)
+	bhb.alignment = BoxContainer.ALIGNMENT_CENTER
 	_hud_banner_panel.add_child(bhb)
 
+	_hud_banner_thumb_wrap = PanelContainer.new()
+	_hud_banner_thumb_wrap.add_theme_stylebox_override("panel", _make_style(Color.WHITE, 8, Color(0.80, 0.93, 0.91), 1, 4, 3, false))
+	_hud_banner_thumb_wrap.visible = false
 	_hud_banner_thumb = TextureRect.new()
-	_hud_banner_thumb.custom_minimum_size = Vector2(52, 34)
+	_hud_banner_thumb.custom_minimum_size = Vector2(48, 32)
 	_hud_banner_thumb.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_hud_banner_thumb.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_hud_banner_thumb.visible = false
-	bhb.add_child(_hud_banner_thumb)
+	_hud_banner_thumb_wrap.add_child(_hud_banner_thumb)
+	bhb.add_child(_hud_banner_thumb_wrap)
 
-	_hud_banner_lbl = _make_label("Click Roll Dice to begin your turn.", 12, COL_NAVY)
+	_hud_banner_lbl = RichTextLabel.new()
+	_hud_banner_lbl.bbcode_enabled = true
+	_hud_banner_lbl.fit_content = true
+	_hud_banner_lbl.scroll_active = false
 	_hud_banner_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_hud_banner_lbl.custom_minimum_size = Vector2(460, 0)
+	_hud_banner_lbl.custom_minimum_size = Vector2(300, 0)
+	_hud_banner_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_hud_banner_lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	if _font_ui:
+		_hud_banner_lbl.add_theme_font_override("normal_font", _font_ui)
+		_hud_banner_lbl.add_theme_font_override("bold_font", _font_ui)
+	_hud_banner_lbl.add_theme_font_size_override("normal_font_size", 12)
+	_hud_banner_lbl.add_theme_font_size_override("bold_font_size", 12)
+	_hud_banner_lbl.add_theme_color_override("default_color", COL_NAVY)
 	bhb.add_child(_hud_banner_lbl)
 
 	# BOTTOM CENTER: 3 compact floating pill buttons (no bar!)
@@ -574,6 +611,16 @@ func show_hud() -> void:
 	_hud_root.visible = true
 
 
+func _format_banner_bbcode(raw: String) -> String:
+	var escaped := raw.replace("[", "[lb]")
+	var colon_idx := escaped.find(":")
+	if colon_idx > 0 and colon_idx <= 28:
+		var prefix := escaped.substr(0, colon_idx + 1)
+		var rest := escaped.substr(colon_idx + 1)
+		return "[color=#0f766e][b]%s[/b][/color]%s" % [prefix, rest]
+	return escaped
+
+
 func update_hud(
 	mode_label: String,
 	p_pip: int,
@@ -596,16 +643,19 @@ func update_hud(
 	_hud_turn_dot.add_theme_stylebox_override("panel", _make_style(COL_CORAL if is_player_turn else COL_NAVY, 999, Color.TRANSPARENT, 0, 0, 0, false))
 	_hud_turn_lbl.text = "Your Turn" if is_player_turn else "AI Turn"
 	_rebuild_dice_pills(remaining_dice, rolled_dice)
-	_hud_pips_lbl.text = "Spaces to Win:  ● You %d  ·  ● AI %d" % [p_pip, a_pip]
+	_hud_you_pip_lbl.text = "You %d" % p_pip
+	_hud_ai_pip_lbl.text = "AI %d" % a_pip
 
-	_hud_banner_lbl.text = banner_text
+	_hud_banner_lbl.text = _format_banner_bbcode(banner_text)
+	var target_w := 490 if not thumb_path.is_empty() else 360
+	_hud_banner_lbl.custom_minimum_size = Vector2(target_w, 0)
 	if thumb_path != _current_banner_thumb_path:
 		_current_banner_thumb_path = thumb_path
 		if not thumb_path.is_empty() and ResourceLoader.exists(thumb_path):
 			_hud_banner_thumb.texture = load(thumb_path)
-			_hud_banner_thumb.visible = true
+			_hud_banner_thumb_wrap.visible = true
 		else:
-			_hud_banner_thumb.visible = false
+			_hud_banner_thumb_wrap.visible = false
 
 	_btn_roll.disabled = not can_roll
 	_btn_hint.disabled = not can_hint
