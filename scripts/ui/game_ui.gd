@@ -50,7 +50,7 @@ class DiePipIcon extends Control:
 
 	func _init(die_value: int = 0) -> void:
 		value = die_value
-		custom_minimum_size = Vector2(30, 30)
+		custom_minimum_size = Vector2(24, 24)
 
 	func _draw_smooth_rounded_rect(rect: Rect2, radius: float, color: Color) -> void:
 		var r := clampf(radius, 0.0, minf(rect.size.x, rect.size.y) * 0.5)
@@ -95,8 +95,8 @@ class DiePipIcon extends Control:
 			return
 
 		var c := size * 0.5
-		var o := 6.0
-		var r := 2.2
+		var o := 4.7
+		var r := 1.75
 		var pts: Array[Vector2] = []
 		match value:
 			1: pts = [c]
@@ -352,13 +352,13 @@ func _build_hud() -> void:
 	tl.add_theme_constant_override("separation", 8)
 	_hud_root.add_child(tl)
 
-	var menu_btn := _make_button("← Menu", Color.WHITE, COL_NAVY, 12, 999, Color.TRANSPARENT, 0, 14, 7)
+	var menu_btn := _make_button("← Menu", Color.WHITE, COL_NAVY, 10, 999, Color.TRANSPARENT, 0, 11, 5)
 	menu_btn.pressed.connect(func(): back_to_menu_requested.emit())
 	tl.add_child(menu_btn)
 
 	var mode_pill := PanelContainer.new()
-	mode_pill.add_theme_stylebox_override("panel", _make_style(Color.WHITE, 999, Color.TRANSPARENT, 0, 14, 7, true))
-	_hud_mode_lbl = _make_label("Lesson 1 of 4 · Board & Movement", 12, COL_NAVY)
+	mode_pill.add_theme_stylebox_override("panel", _make_style(Color.WHITE, 999, Color.TRANSPARENT, 0, 11, 5, true))
+	_hud_mode_lbl = _make_label("Lesson 1 of 4 · Board & Movement", 10, COL_NAVY)
 	mode_pill.add_child(_hud_mode_lbl)
 	tl.add_child(mode_pill)
 
@@ -366,27 +366,27 @@ func _build_hud() -> void:
 	var tr := HBoxContainer.new()
 	tr.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	tr.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	tr.offset_left = -240
-	tr.offset_right = -18
-	tr.offset_top = 14
+	tr.offset_left = -200
+	tr.offset_right = -16
+	tr.offset_top = 12
 	tr.alignment = BoxContainer.ALIGNMENT_END
-	tr.add_theme_constant_override("separation", 8)
+	tr.add_theme_constant_override("separation", 6)
 	_hud_root.add_child(tr)
 
-	_btn_music = _make_button("Music Off", Color.WHITE, COL_MUTED, 12, 999, Color.TRANSPARENT, 0, 13, 7)
+	_btn_music = _make_button("Music Off", Color.WHITE, COL_MUTED, 10, 999, Color.TRANSPARENT, 0, 10, 5)
 	_btn_music.pressed.connect(func(): toggle_music_mute_requested.emit())
 	tr.add_child(_btn_music)
 
-	_btn_mute = _make_button("SFX On", Color.WHITE, COL_NAVY, 12, 999, Color.TRANSPARENT, 0, 13, 7)
+	_btn_mute = _make_button("SFX On", Color.WHITE, COL_NAVY, 10, 999, Color.TRANSPARENT, 0, 10, 5)
 	_btn_mute.pressed.connect(func(): toggle_mute_requested.emit())
 	tr.add_child(_btn_mute)
 
 	# TOP CENTER: Turn/Dice/Pips pill + teal-bordered instruction card
 	var tc_wrap := VBoxContainer.new()
 	tc_wrap.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	tc_wrap.offset_top = 12
+	tc_wrap.offset_top = 10
 	tc_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tc_wrap.add_theme_constant_override("separation", 8)
+	tc_wrap.add_theme_constant_override("separation", 6)
 	_hud_root.add_child(tc_wrap)
 
 	var pill_center := CenterContainer.new()
@@ -394,28 +394,28 @@ func _build_hud() -> void:
 	tc_wrap.add_child(pill_center)
 
 	var status_pill := PanelContainer.new()
-	status_pill.add_theme_stylebox_override("panel", _make_style(Color.WHITE, 999, Color.TRANSPARENT, 0, 16, 6, true))
+	status_pill.add_theme_stylebox_override("panel", _make_style(Color.WHITE, 999, Color.TRANSPARENT, 0, 12, 4, true))
 	pill_center.add_child(status_pill)
 
 	var shb := HBoxContainer.new()
-	shb.add_theme_constant_override("separation", 10)
+	shb.add_theme_constant_override("separation", 8)
 	shb.alignment = BoxContainer.ALIGNMENT_CENTER
 	status_pill.add_child(shb)
 
-	_hud_turn_dot = _make_dot(COL_CORAL, 9.0)
+	_hud_turn_dot = _make_dot(COL_CORAL, 7.0)
 	_hud_turn_dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	shb.add_child(_hud_turn_dot)
 
-	_hud_turn_lbl = _make_label("Your Turn", 13, COL_NAVY)
+	_hud_turn_lbl = _make_label("Your Turn", 11, COL_NAVY)
 	shb.add_child(_hud_turn_lbl)
 
 	_hud_dice_box = HBoxContainer.new()
-	_hud_dice_box.add_theme_constant_override("separation", 5)
+	_hud_dice_box.add_theme_constant_override("separation", 4)
 	shb.add_child(_hud_dice_box)
 
 	# Subtle vertical divider between dice and Spaces to Win
 	var divider := ColorRect.new()
-	divider.custom_minimum_size = Vector2(1, 24)
+	divider.custom_minimum_size = Vector2(1, 20)
 	divider.color = Color(0.886, 0.910, 0.941)
 	divider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	shb.add_child(divider)
@@ -425,22 +425,22 @@ func _build_hud() -> void:
 	pip_vb.alignment = BoxContainer.ALIGNMENT_CENTER
 	pip_vb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var pip_row := HBoxContainer.new()
-	pip_row.add_theme_constant_override("separation", 5)
+	pip_row.add_theme_constant_override("separation", 4)
 	pip_row.alignment = BoxContainer.ALIGNMENT_BEGIN
-	pip_row.add_child(_make_label("Spaces to Win:", 11, COL_MUTED))
-	var you_dot := _make_dot(COL_CORAL, 8.0)
+	pip_row.add_child(_make_label("Spaces to Win:", 9, COL_MUTED))
+	var you_dot := _make_dot(COL_CORAL, 6.0)
 	you_dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	pip_row.add_child(you_dot)
-	_hud_you_pip_lbl = _make_label("You 167", 11, COL_NAVY)
+	_hud_you_pip_lbl = _make_label("You 167", 9, COL_NAVY)
 	pip_row.add_child(_hud_you_pip_lbl)
-	pip_row.add_child(_make_label("·", 11, COL_MUTED))
-	var ai_dot := _make_dot(COL_NAVY, 8.0)
+	pip_row.add_child(_make_label("·", 9, COL_MUTED))
+	var ai_dot := _make_dot(COL_NAVY, 6.0)
 	ai_dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	pip_row.add_child(ai_dot)
-	_hud_ai_pip_lbl = _make_label("AI 167", 11, COL_NAVY)
+	_hud_ai_pip_lbl = _make_label("AI 167", 9, COL_NAVY)
 	pip_row.add_child(_hud_ai_pip_lbl)
 	pip_vb.add_child(pip_row)
-	var pip_sub := _make_label("Lower = closer to winning", 9, COL_MUTED)
+	var pip_sub := _make_label("Lower = closer to winning", 8, COL_MUTED)
 	pip_vb.add_child(pip_sub)
 	shb.add_child(pip_vb)
 
@@ -450,20 +450,20 @@ func _build_hud() -> void:
 	tc_wrap.add_child(banner_center)
 
 	_hud_banner_panel = PanelContainer.new()
-	_hud_banner_panel.custom_minimum_size = Vector2(360, 0)
-	_hud_banner_panel.add_theme_stylebox_override("panel", _make_style(Color(0.955, 0.996, 0.990, 0.97), 14, COL_TEAL, 1, 12, 8, true))
+	_hud_banner_panel.custom_minimum_size = Vector2(300, 0)
+	_hud_banner_panel.add_theme_stylebox_override("panel", _make_style(Color(0.955, 0.996, 0.990, 0.97), 12, COL_TEAL, 1, 10, 6, true))
 	banner_center.add_child(_hud_banner_panel)
 
 	var bhb := HBoxContainer.new()
-	bhb.add_theme_constant_override("separation", 12)
+	bhb.add_theme_constant_override("separation", 9)
 	bhb.alignment = BoxContainer.ALIGNMENT_CENTER
 	_hud_banner_panel.add_child(bhb)
 
 	_hud_banner_thumb_wrap = PanelContainer.new()
-	_hud_banner_thumb_wrap.add_theme_stylebox_override("panel", _make_style(Color.TRANSPARENT, 8, Color(0.80, 0.93, 0.91), 1, 2, 2, false))
+	_hud_banner_thumb_wrap.add_theme_stylebox_override("panel", _make_style(Color.TRANSPARENT, 6, Color(0.80, 0.93, 0.91), 1, 2, 2, false))
 	_hud_banner_thumb_wrap.visible = false
 	_hud_banner_thumb = TextureRect.new()
-	_hud_banner_thumb.custom_minimum_size = Vector2(50, 34)
+	_hud_banner_thumb.custom_minimum_size = Vector2(40, 27)
 	_hud_banner_thumb.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_hud_banner_thumb.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	var mul_mat := CanvasItemMaterial.new()
@@ -477,38 +477,38 @@ func _build_hud() -> void:
 	_hud_banner_lbl.fit_content = true
 	_hud_banner_lbl.scroll_active = false
 	_hud_banner_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_hud_banner_lbl.custom_minimum_size = Vector2(300, 0)
+	_hud_banner_lbl.custom_minimum_size = Vector2(280, 0)
 	_hud_banner_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_hud_banner_lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	if _font_ui:
 		_hud_banner_lbl.add_theme_font_override("normal_font", _font_ui)
 		_hud_banner_lbl.add_theme_font_override("bold_font", _font_ui_bold if _font_ui_bold else _font_ui)
-	_hud_banner_lbl.add_theme_font_size_override("normal_font_size", 12)
-	_hud_banner_lbl.add_theme_font_size_override("bold_font_size", 12)
+	_hud_banner_lbl.add_theme_font_size_override("normal_font_size", 10)
+	_hud_banner_lbl.add_theme_font_size_override("bold_font_size", 10)
 	_hud_banner_lbl.add_theme_color_override("default_color", COL_NAVY)
 	bhb.add_child(_hud_banner_lbl)
 
 	# BOTTOM CENTER: 3 compact floating pill buttons (no bar!)
 	var bot_center := CenterContainer.new()
 	bot_center.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	bot_center.offset_top = -62
-	bot_center.offset_bottom = -16
+	bot_center.offset_top = -50
+	bot_center.offset_bottom = -14
 	bot_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hud_root.add_child(bot_center)
 
 	var bot_hb := HBoxContainer.new()
-	bot_hb.add_theme_constant_override("separation", 10)
+	bot_hb.add_theme_constant_override("separation", 8)
 	bot_center.add_child(bot_hb)
 
-	_btn_roll = _make_button("Roll Dice", COL_CORAL, Color.WHITE, 14, 999, Color.TRANSPARENT, 0, 22, 10)
+	_btn_roll = _make_button("Roll Dice", COL_CORAL, Color.WHITE, 11, 999, Color.TRANSPARENT, 0, 16, 7)
 	_btn_roll.pressed.connect(func(): roll_dice_requested.emit())
 	bot_hb.add_child(_btn_roll)
 
-	_btn_undo = _make_button("Undo", Color.WHITE, COL_NAVY, 13, 999, Color.TRANSPARENT, 0, 18, 10)
+	_btn_undo = _make_button("Undo", Color.WHITE, COL_NAVY, 11, 999, Color.TRANSPARENT, 0, 14, 7)
 	_btn_undo.pressed.connect(func(): undo_requested.emit())
 	bot_hb.add_child(_btn_undo)
 
-	_btn_hint = _make_button("Hint", COL_PURPLE, Color.WHITE, 13, 999, Color.TRANSPARENT, 0, 20, 10)
+	_btn_hint = _make_button("Hint", COL_PURPLE, Color.WHITE, 11, 999, Color.TRANSPARENT, 0, 15, 7)
 	_btn_hint.pressed.connect(func(): hint_requested.emit())
 	bot_hb.add_child(_btn_hint)
 
@@ -829,7 +829,7 @@ func update_hud(
 	_hud_ai_pip_lbl.text = "AI %d" % a_pip
 
 	_hud_banner_lbl.text = _format_banner_bbcode(banner_text)
-	var target_w := 490 if not thumb_path.is_empty() else 360
+	var target_w := 420 if not thumb_path.is_empty() else 300
 	_hud_banner_lbl.custom_minimum_size = Vector2(target_w, 0)
 	if thumb_path != _current_banner_thumb_path:
 		_current_banner_thumb_path = thumb_path
