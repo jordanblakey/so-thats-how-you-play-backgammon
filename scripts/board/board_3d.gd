@@ -121,8 +121,8 @@ func _setup_environment_and_lights() -> void:
 	add_child(we)
 
 	var key := DirectionalLight3D.new()
-	key.light_color = Color(1.0, 0.99, 0.98)
-	key.light_energy = 0.24
+	key.light_color = Color(1.0, 0.985, 0.94)
+	key.light_energy = 0.29
 	key.shadow_enabled = true
 	key.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	key.directional_shadow_max_distance = 31.0
