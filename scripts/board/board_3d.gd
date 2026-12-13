@@ -12,17 +12,17 @@ const CHECKER_THICKNESS := 0.22
 
 # Calibrated minimalist palette matching the web screenshots under balanced lighting
 const COL_BG := Color(0.925, 0.941, 0.961)
-const COL_FRAME := Color(0.955, 0.960, 0.968)
-const COL_FLOOR := Color(0.915, 0.925, 0.938)
-const COL_HOME_FLOOR := Color(0.955, 0.905, 0.912)
-const COL_BAR := Color(0.865, 0.882, 0.905)
-const COL_TRAY := Color(0.895, 0.908, 0.925)
-const COL_POINT_TEAL := Color(0.22, 0.72, 0.67)
-const COL_POINT_AMBER := Color(0.93, 0.81, 0.34)
-const COL_CORAL := Color(0.93, 0.28, 0.39)
-const COL_CORAL_INNER := Color(0.96, 0.42, 0.50)
-const COL_NAVY := Color(0.11, 0.14, 0.20)
-const COL_NAVY_INNER := Color(0.18, 0.23, 0.31)
+const COL_FRAME := Color(0.96, 0.965, 0.975)
+const COL_FLOOR := Color(0.90, 0.915, 0.932)
+const COL_HOME_FLOOR := Color(0.96, 0.895, 0.905)
+const COL_BAR := Color(0.855, 0.875, 0.90)
+const COL_TRAY := Color(0.885, 0.90, 0.92)
+const COL_POINT_TEAL := Color(0.11, 0.62, 0.56)
+const COL_POINT_AMBER := Color(0.92, 0.72, 0.16)
+const COL_CORAL := Color(0.88, 0.18, 0.31)
+const COL_CORAL_INNER := Color(0.94, 0.34, 0.44)
+const COL_NAVY := Color(0.09, 0.12, 0.18)
+const COL_NAVY_INNER := Color(0.15, 0.20, 0.28)
 const COL_SELECT := Color(0.145, 0.388, 0.922)
 const COL_DEST := Color(0.16, 0.56, 0.95)
 const COL_HINT := Color(0.545, 0.361, 0.965)
@@ -110,27 +110,27 @@ func _setup_environment_and_lights() -> void:
 	env.background_color = COL_BG
 	# Balanced, soft studio lighting so white surfaces stay clean and colors stay rich
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.95, 0.96, 0.98)
-	env.ambient_light_energy = 0.58
+	env.ambient_light_color = Color(0.94, 0.95, 0.98)
+	env.ambient_light_energy = 0.26
 	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
-	env.tonemap_exposure = 0.95
+	env.tonemap_exposure = 0.90
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
 
 	var key := DirectionalLight3D.new()
 	key.light_color = Color(1.0, 0.99, 0.98)
-	key.light_energy = 0.52
+	key.light_energy = 0.62
 	key.shadow_enabled = true
 	key.shadow_bias = 0.03
-	key.shadow_opacity = 0.35
+	key.shadow_opacity = 0.42
 	key.position = Vector3(5.5, 19.0, 8.5)
 	key.look_at_from_position(key.position, Vector3.ZERO, Vector3.UP)
 	add_child(key)
 
 	var fill := DirectionalLight3D.new()
 	fill.light_color = Color(0.88, 0.94, 1.0)
-	fill.light_energy = 0.16
+	fill.light_energy = 0.10
 	fill.shadow_enabled = false
 	fill.position = Vector3(-9.0, 10.0, -7.0)
 	fill.look_at_from_position(fill.position, Vector3.ZERO, Vector3.UP)
@@ -581,18 +581,19 @@ func _build_home_board_highlight() -> void:
 	_add_box(_home_highlight_group, Vector3(home_w - 0.2, 0.015, PLAY_HALF_Z - 0.2), Vector3(cx, 0.072, cz), tint, false)
 
 	# Small raised "HOME BOARD" label tag centered on the bottom rail edge
+	var pill := _add_box(_home_highlight_group, Vector3(2.05, 0.08, 0.48), Vector3(cx, 0.44, PLAY_HALF_Z + 0.22), _make_unshaded_mat(COL_CORAL, 1.0), false)
+	pill.rotation_degrees = Vector3(18, 0, 0)
+
 	var label := Label3D.new()
 	label.text = "● HOME BOARD"
 	label.font_size = 28
-	label.pixel_size = 0.009
+	label.pixel_size = 0.0085
 	label.modulate = Color.WHITE
-	label.position = Vector3(cx, 0.26, PLAY_HALF_Z + 0.20)
-	label.rotation_degrees = Vector3(-68, 0, 0)
+	label.outline_size = 0
+	label.position = Vector3(cx, 0.50, PLAY_HALF_Z + 0.22)
+	label.rotation_degrees = Vector3(-72, 0, 0)
 	label.no_depth_test = true
 	_home_highlight_group.add_child(label)
-
-	var pill := _add_box(_home_highlight_group, Vector3(1.8, 0.08, 0.42), Vector3(cx, 0.22, PLAY_HALF_Z + 0.20), _make_unshaded_mat(COL_CORAL, 0.96), false)
-	pill.rotation_degrees = Vector3(22, 0, 0)
 
 	_home_highlight_group.visible = false
 

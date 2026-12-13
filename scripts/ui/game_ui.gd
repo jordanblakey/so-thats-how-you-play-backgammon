@@ -152,7 +152,7 @@ func _build_title_screen() -> void:
 
 	var dimmer := ColorRect.new()
 	dimmer.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dimmer.color = Color(0.93, 0.945, 0.965, 0.46)
+	dimmer.color = Color(0.93, 0.945, 0.965, 0.20)
 	_title_panel.add_child(dimmer)
 
 	var center := CenterContainer.new()
@@ -383,7 +383,7 @@ func _build_modal() -> void:
 
 	var dim := ColorRect.new()
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dim.color = Color(0.92, 0.94, 0.97, 0.55)
+	dim.color = Color(0.06, 0.09, 0.16, 0.12)
 	_modal_backdrop.add_child(dim)
 
 	var center := CenterContainer.new()
