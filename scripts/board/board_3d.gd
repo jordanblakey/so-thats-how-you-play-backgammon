@@ -112,7 +112,7 @@ func _setup_environment_and_lights() -> void:
 	env.background_color = COL_BG
 	# Restore exact previous lighting setup so only the color hue changes
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.70, 0.80, 0.96)
+	env.ambient_light_color = Color(0.91, 0.92, 0.95)
 	env.ambient_light_energy = 0.13
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.tonemap_exposure = 0.88
@@ -136,8 +136,8 @@ func _setup_environment_and_lights() -> void:
 	add_child(key)
 
 	var fill := DirectionalLight3D.new()
-	fill.light_color = Color(0.88, 0.94, 1.0)
-	fill.light_energy = 0.015
+	fill.light_color = Color(0.55, 0.74, 1.0)
+	fill.light_energy = 0.04
 	fill.shadow_enabled = false
 	fill.position = Vector3(-9.0, 10.0, -7.0)
 	fill.look_at_from_position(fill.position, Vector3.ZERO, Vector3.UP)
