@@ -75,11 +75,13 @@ var _movement_path_visible := false
 
 var _base_cam_pos := Vector3(0.55, 24.4, 8.1)
 var _base_cam_target := Vector3(0.55, 0.0, -0.25)
+var _is_mobile := false
 
 var _checker_mesh_cache: ArrayMesh = null
 
 
 func _ready() -> void:
+	_is_mobile = GameUI._detect_mobile()
 	_setup_environment_and_lights()
 	_setup_camera()
 
@@ -151,10 +153,24 @@ func _setup_camera() -> void:
 	camera = Camera3D.new()
 	camera.fov = 38.0
 	camera.near = 0.5
-	camera.far = 100.0
-	camera.position = _base_cam_pos
+	camera.far = 200.0
+	camera.position = _get_framed_cam_pos()
 	add_child(camera)
 	camera.look_at(_base_cam_target, Vector3.UP)
+
+
+func _get_framed_cam_pos() -> Vector3:
+	var vp := get_viewport()
+	if vp == null:
+		return _base_cam_pos
+	var vp_size := vp.get_visible_rect().size
+	if vp_size.y <= 0.0:
+		return _base_cam_pos
+	var aspect := vp_size.x / vp_size.y
+	# Keep the entire board + bear-off tray framed on narrower / portrait viewports
+	var ref_aspect := 1.55
+	var zoom := maxf(1.0, ref_aspect / maxf(aspect, 0.25))
+	return _base_cam_target + (_base_cam_pos - _base_cam_target) * zoom
 
 
 static func get_point_x(point: int) -> float:
@@ -421,7 +437,9 @@ func _build_board_geometry() -> void:
 		_board_group.add_child(tri)
 
 		var hit_z := (-PLAY_HALF_Z + 2.35) if top else (PLAY_HALF_Z - 2.35)
-		_add_hitbox(Vector3(POINT_PITCH * 0.96, 1.0, 4.65), Vector3(x, 0.5, hit_z), "point", pt)
+		var hit_w := POINT_PITCH * (1.0 if _is_mobile else 0.96)
+		var hit_d := 5.0 if _is_mobile else 4.65
+		_add_hitbox(Vector3(hit_w, 1.25 if _is_mobile else 1.0, hit_d), Vector3(x, 0.5, hit_z), "point", pt)
 
 	# Sleek notched dart directional chevrons along center aisle (rendered behind blue highlight rings)
 	var chev_mat := _make_unshaded_mat(COL_CHEVRON, 0.65)
@@ -674,14 +692,18 @@ func _build_dice() -> void:
 		_dice_group.add_child(d)
 		_dice_nodes.append(d)
 
-		var ring := _create_ring(0.48, 0.60, COL_DEST, 0.82)
+		var d_in := 0.44 if _is_mobile else 0.48
+		var d_out := 0.67 if _is_mobile else 0.60
+		var d_alpha := 0.96 if _is_mobile else 0.82
+		var ring := _create_ring(d_in, d_out, COL_DEST, d_alpha)
 		(ring.material_override as StandardMaterial3D).no_depth_test = false
 		ring.position = Vector3(rest_x, 0.095, 0.0)
 		ring.visible = false
 		_highlights_group.add_child(ring)
 		_dice_ready_rings.append(ring)
 
-	_add_hitbox(Vector3(2.8, 1.0, 1.8), Vector3(3.57, 0.5, 0.0), "dice", -1)
+	var dice_hit_size := Vector3(3.4, 1.35, 2.5) if _is_mobile else Vector3(2.8, 1.0, 1.8)
+	_add_hitbox(dice_hit_size, Vector3(3.57, 0.5, 0.0), "dice", -1)
 
 
 func _create_ring(inner_r: float, outer_r: float, color: Color, alpha: float) -> MeshInstance3D:
@@ -702,6 +724,16 @@ func _create_ring(inner_r: float, outer_r: float, color: Color, alpha: float) ->
 
 
 func _build_highlights() -> void:
+	var src_in := 0.40 if _is_mobile else 0.42
+	var src_out := 0.59 if _is_mobile else 0.53
+	var src_alpha := 0.95 if _is_mobile else 0.80
+	var dst_in := 0.28 if _is_mobile else 0.34
+	var dst_out := 0.58 if _is_mobile else 0.52
+	var dst_alpha := 0.95 if _is_mobile else 0.82
+	var sel_in := 0.41 if _is_mobile else 0.44
+	var sel_out := 0.65 if _is_mobile else 0.59
+	var sel_alpha := 1.0 if _is_mobile else 0.90
+
 	for pt in range(1, 26):
 		var pos: Vector3
 		if pt == BackgammonRules.PLAYER_BAR:
@@ -710,20 +742,20 @@ func _build_highlights() -> void:
 			var top := is_top_point(pt)
 			pos = Vector3(get_point_x(pt), 0.105, (-PLAY_HALF_Z + 0.58) if top else (PLAY_HALF_Z - 0.58))
 
-		var sr := _create_ring(0.42, 0.53, COL_DEST, 0.80)
+		var sr := _create_ring(src_in, src_out, COL_DEST, src_alpha)
 		sr.position = pos
 		sr.visible = false
 		_highlights_group.add_child(sr)
 		_source_highlights[pt] = sr
 
 		if pt <= 24:
-			var dr := _create_ring(0.34, 0.52, COL_DEST, 0.82)
+			var dr := _create_ring(dst_in, dst_out, COL_DEST, dst_alpha)
 			dr.position = pos + Vector3(0.0, 0.02, 0.0)
 			dr.visible = false
 			_highlights_group.add_child(dr)
 			_dest_highlights[pt] = dr
 
-	_selected_ring = _create_ring(0.44, 0.59, COL_SELECT, 0.90)
+	_selected_ring = _create_ring(sel_in, sel_out, COL_SELECT, sel_alpha)
 	_selected_ring.visible = false
 	_highlights_group.add_child(_selected_ring)
 
@@ -735,13 +767,13 @@ func _build_highlights() -> void:
 		_highlights_group,
 		Vector3(1.42, 0.12, PLAY_HALF_Z),
 		Vector3(TRAY_X, 0.09, PLAY_HALF_Z * 0.5),
-		_make_unshaded_mat(COL_DEST, 0.35),
+		_make_unshaded_mat(COL_DEST, 0.50 if _is_mobile else 0.35),
 		false
 	)
 	_bearoff_highlight.visible = false
 
 	for _i in range(2):
-		var hr := _create_ring(0.43, 0.58, COL_DEST, 0.85)
+		var hr := _create_ring(0.41 if _is_mobile else 0.43, 0.64 if _is_mobile else 0.58, COL_DEST, 0.98 if _is_mobile else 0.85)
 		hr.visible = false
 		_hint_group.add_child(hr)
 		_hint_rings.append(hr)
@@ -917,6 +949,9 @@ func _update_movement_path() -> void:
 
 func set_title_mode(enabled: bool) -> void:
 	_title_mode = enabled
+	if enabled:
+		_hover_ring.visible = false
+		Input.set_default_cursor_shape(Input.CURSOR_ARROW)
 
 
 func set_home_board_highlight(enabled: bool) -> void:
@@ -1207,15 +1242,17 @@ func _clear_hint_arc() -> void:
 func _process(delta: float) -> void:
 	_time += delta
 
+	var target_cam_pos := _get_framed_cam_pos()
 	if _title_mode:
 		var sway := sin(_time * 0.35) * 1.15
-		camera.position = _base_cam_pos + Vector3(sway, 0.0, cos(_time * 0.25) * 0.4)
+		camera.position = target_cam_pos + Vector3(sway, 0.0, cos(_time * 0.25) * 0.4)
 		camera.look_at(_base_cam_target, Vector3.UP)
 	else:
-		camera.position = camera.position.lerp(_base_cam_pos, clampf(delta * 5.0, 0.0, 1.0))
+		camera.position = camera.position.lerp(target_cam_pos, clampf(delta * 5.0, 0.0, 1.0))
 		camera.look_at(_base_cam_target, Vector3.UP)
 
-	var pulse := 1.0 + sin(_time * 4.5) * 0.075
+	var pulse_amp := 0.115 if _is_mobile else 0.075
+	var pulse := 1.0 + sin(_time * 4.5) * pulse_amp
 	for pt in _source_highlights.keys():
 		var sr: MeshInstance3D = _source_highlights[pt]
 		if sr.visible:
@@ -1291,26 +1328,43 @@ func _process(delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if _title_mode:
 		return
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+	if event is InputEventScreenTouch and event.pressed:
+		var hit := _raycast(event.position)
+		if not hit.is_empty():
+			board_clicked.emit(String(hit["hit_type"]), int(hit["point"]))
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		var hit := _raycast(event.position)
 		if not hit.is_empty():
 			board_clicked.emit(String(hit["hit_type"]), int(hit["point"]))
 	elif event is InputEventMouseMotion:
 		var hit := _raycast(event.position)
-		if not hit.is_empty() and String(hit["hit_type"]) in ["point", "bar"]:
+		var is_clickable := false
+		if not hit.is_empty():
+			var hit_type := String(hit["hit_type"])
 			var pt := int(hit["point"])
-			if _movable_sources.has(pt) and pt != _selected_point:
-				_hover_ring.position = _point_anchor_pos(pt, false)
-				_hover_ring.visible = true
-				return
+			if hit_type in ["point", "bar"]:
+				if _movable_sources.has(pt):
+					is_clickable = true
+					if pt != _selected_point:
+						_hover_ring.position = _point_anchor_pos(pt, false)
+						_hover_ring.visible = true
+						Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND)
+						return
+				elif hit_type == "point" and _dest_highlights.has(pt) and _dest_highlights[pt].visible:
+					is_clickable = true
+			elif hit_type == "bearoff" and _bearoff_highlight.visible:
+				is_clickable = true
+			elif hit_type == "dice" and _dice_roll_ready:
+				is_clickable = true
 		_hover_ring.visible = false
+		Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND if is_clickable else Input.CURSOR_ARROW)
 
 
 func _raycast(screen_pos: Vector2) -> Dictionary:
 	if camera == null:
 		return {}
 	var from := camera.project_ray_origin(screen_pos)
-	var to := from + camera.project_ray_normal(screen_pos) * 100.0
+	var to := from + camera.project_ray_normal(screen_pos) * 250.0
 	var space := get_world_3d().direct_space_state
 	var query := PhysicsRayQueryParameters3D.create(from, to)
 	var res := space.intersect_ray(query)

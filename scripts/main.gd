@@ -639,7 +639,7 @@ func _finish_match(winner: int) -> void:
 		SaveManager.persist_save(save_data)
 
 		var next_match := campaign_match + 1 if campaign_match < 3 else 1
-		var primary_label := "Play Match %d →" % next_match if campaign_match < 3 else "Play Again"
+		var primary_label := "Play Match %d" % next_match if campaign_match < 3 else "Play Again"
 		_modal_primary_cb = func(): start_campaign(next_match)
 		_modal_secondary_cb = return_to_title
 		ui.show_modal(

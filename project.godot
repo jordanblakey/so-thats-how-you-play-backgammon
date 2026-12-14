@@ -16,13 +16,17 @@ compatibility/default_parent_skeleton_in_mesh_instance_3d=true
 
 config/name="So That's How You Play Backgammon"
 run/main_scene="res://scenes/main.tscn"
-config/features=PackedStringArray("4.7", "GL Compatibility")
+config/features=PackedStringArray("4.3", "GL Compatibility")
 config/icon="res://icon.png"
+boot_splash/show_image=false
+boot_splash/bg_color=Color(0.955, 0.953, 0.945, 1)
 
 [display]
 
 window/size/mode=2
 window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=4
 
 [input]
 
@@ -50,6 +54,6 @@ renderer/rendering_method.mobile="gl_compatibility"
 lights_and_shadows/directional_shadow/size=8192
 lights_and_shadows/directional_shadow/size.mobile=4096
 lights_and_shadows/directional_shadow/soft_shadow_filter_quality=3
+environment/defaults/default_clear_color=Color(0.955, 0.953, 0.945, 1)
 anti_aliasing/quality/msaa_2d=2
 anti_aliasing/quality/msaa_3d=2
-environment/defaults/default_clear_color=Color(0.955, 0.953, 0.945, 1)

@@ -154,14 +154,14 @@ static func get_best_hint(b: Dictionary, remaining_dice: Array) -> Dictionary:
 	elif bool(move["is_bear_off"]):
 		reason = "**Bearing Off:** Bear off a **checker** from **Point %d** into your **right tray**!" % from_pt
 	elif bool(move["is_hit"]):
-		reason = "**Hitting Lone Checkers:** Move **Point %d → %d** to **hit** Navy's **lone checker** and send it to the **Bar**!" % [from_pt, to_pt]
+		reason = "**Hitting Lone Checkers:** Move **Point %d to %d** to **hit** Navy's **lone checker** and send it to the **Bar**!" % [from_pt, to_pt]
 	elif int(b["points"][to_pt]) == 1:
-		reason = "**Making a Point:** Move **Point %d → %d** to stack **2 checkers** and form a **safe point**." % [from_pt, to_pt]
+		reason = "**Making a Point:** Move **Point %d to %d** to stack **2 checkers** and form a **safe point**." % [from_pt, to_pt]
 	elif to_pt <= 6 and from_pt > 6:
-		reason = "**Home Board:** Move **Point %d → %d** to bring your **checker** into your **Home Board** (Points **1–6**)." % [from_pt, to_pt]
+		reason = "**Home Board:** Move **Point %d to %d** to bring your **checker** into your **Home Board** (Points **1–6**)." % [from_pt, to_pt]
 	elif from_pt <= 6:
-		reason = "**Home Board:** Move **Point %d → %d** to position your **checkers** inside your **Home Board**." % [from_pt, to_pt]
+		reason = "**Home Board:** Move **Point %d to %d** to position your **checkers** inside your **Home Board**." % [from_pt, to_pt]
 	else:
-		reason = "**Checker Movement:** Advance **Point %d → %d** **counter-clockwise** toward your **Home Board** (Points **1–6**)." % [from_pt, to_pt]
+		reason = "**Checker Movement:** Advance **Point %d to %d** **counter-clockwise** toward your **Home Board** (Points **1–6**)." % [from_pt, to_pt]
 
 	return {"move": move, "reason": reason}

@@ -31,6 +31,7 @@ const COL_BORDER := Color(0.886, 0.910, 0.941)
 var _font_ui: Font
 var _font_ui_bold: FontVariation
 var _font_mono: Font
+var is_mobile := false
 
 var _title_panel: Control
 var _title_badge_pill: PanelContainer
@@ -48,9 +49,11 @@ class DiePipIcon extends Control:
 	var is_active := false
 	var pulse_amount := 0.0
 
-	func _init(die_value: int = 0) -> void:
+	func _init(die_value: int = 0, icon_size: float = 24.0) -> void:
 		value = die_value
-		custom_minimum_size = Vector2(24, 24)
+		custom_minimum_size = Vector2(icon_size, icon_size)
+		size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		size_flags_vertical = Control.SIZE_SHRINK_CENTER
 
 	func _draw_smooth_rounded_rect(rect: Rect2, radius: float, color: Color) -> void:
 		var r := clampf(radius, 0.0, minf(rect.size.x, rect.size.y) * 0.5)
@@ -76,27 +79,29 @@ class DiePipIcon extends Control:
 		draw_polyline(stroke, color, 1.0, true)
 
 	func _draw() -> void:
+		var scale_f := minf(size.x, size.y) / 24.0
 		# Sub-pixel smooth floating-point outer border expansion (zero integer stepping!)
-		var base_pad := 2.0
-		var outer_expand := pulse_amount * 2.6 if is_active else 0.0
+		var base_pad := 2.0 * scale_f
+		var outer_expand := pulse_amount * 2.6 * scale_f if is_active else 0.0
 		var outer_rect := Rect2(
 			Vector2(base_pad - outer_expand, base_pad - outer_expand),
 			size - Vector2((base_pad - outer_expand) * 2.0, (base_pad - outer_expand) * 2.0)
 		)
-		_draw_smooth_rounded_rect(outer_rect, 6.0 + outer_expand, border_color)
+		_draw_smooth_rounded_rect(outer_rect, 6.0 * scale_f + outer_expand, border_color)
 
 		# Fixed crisp inner die face right on top so border grows smoothly outward with zero gap
-		var inner_pad := base_pad + 2.0
+		var inner_pad := base_pad + 2.0 * scale_f
 		var inner_rect := Rect2(Vector2(inner_pad, inner_pad), size - Vector2(inner_pad * 2.0, inner_pad * 2.0))
-		_draw_smooth_rounded_rect(inner_rect, 4.2, bg_color)
-
-		if value < 1 or value > 6:
-			draw_line(Vector2(10, 15), Vector2(20, 15), pip_color, 2.0)
-			return
+		_draw_smooth_rounded_rect(inner_rect, 4.2 * scale_f, bg_color)
 
 		var c := size * 0.5
-		var o := 4.7
-		var r := 1.75
+		if value < 1 or value > 6:
+			var half_dash := 4.5 * scale_f
+			draw_line(c + Vector2(-half_dash, 0.0), c + Vector2(half_dash, 0.0), pip_color, 2.0 * scale_f)
+			return
+
+		var o := 4.7 * scale_f
+		var r := 1.75 * scale_f
 		var pts: Array[Vector2] = []
 		match value:
 			1: pts = [c]
@@ -151,6 +156,7 @@ var _current_banner_thumb_path := ""
 
 
 func _ready() -> void:
+	is_mobile = _detect_mobile()
 	if ResourceLoader.exists("res://assets/fonts/VarelaRound-Regular.ttf"):
 		_font_ui = load("res://assets/fonts/VarelaRound-Regular.ttf")
 		_font_ui_bold = FontVariation.new()
@@ -163,6 +169,37 @@ func _ready() -> void:
 	_build_hud()
 	_build_turn_toast()
 	_build_modal()
+
+
+static func _detect_mobile() -> bool:
+	if OS.has_feature("mobile") or OS.has_feature("android") or OS.has_feature("ios"):
+		return true
+	if OS.has_feature("web_android") or OS.has_feature("web_ios"):
+		return true
+	if OS.has_feature("web"):
+		var result = JavaScriptBridge.eval("(() => { try { return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && window.matchMedia && window.matchMedia('(pointer: coarse)').matches); } catch (e) { return false; } })()", true)
+		if result == true:
+			return true
+		return false
+	return DisplayServer.is_touchscreen_available() and not OS.has_feature("pc")
+
+
+func _s_font(desktop_size: int) -> int:
+	if not is_mobile:
+		return desktop_size
+	if desktop_size <= 11:
+		return int(round(desktop_size * 1.5))
+	if desktop_size <= 14:
+		return int(round(desktop_size * 1.3))
+	return int(round(desktop_size * 1.15))
+
+
+func _s_pad_h(desktop_pad: int) -> int:
+	return int(round(desktop_pad * 1.35)) if is_mobile else desktop_pad
+
+
+func _s_pad_v(desktop_pad: int) -> int:
+	return int(round(desktop_pad * 1.5)) if is_mobile else desktop_pad
 
 
 func _process(delta: float) -> void:
@@ -202,14 +239,17 @@ func _make_button(text: String, bg: Color, fg: Color = Color.WHITE, font_size: i
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	if _font_ui:
 		b.add_theme_font_override("font", _font_ui)
-	b.add_theme_font_size_override("font_size", font_size)
+	b.add_theme_font_size_override("font_size", _s_font(font_size))
 	b.add_theme_color_override("font_color", fg)
 	b.add_theme_color_override("font_hover_color", fg)
 	b.add_theme_color_override("font_pressed_color", fg)
 	b.add_theme_color_override("font_disabled_color", Color(fg.r, fg.g, fg.b, 0.50))
 
-	var normal := _make_style(bg, radius, border, border_w, pad_h, pad_v, bg.a > 0.5)
+	var normal := _make_style(bg, radius, border, border_w, _s_pad_h(pad_h), _s_pad_v(pad_v), bg.a > 0.5)
 	b.add_theme_stylebox_override("normal", normal)
+
+	if is_mobile:
+		b.custom_minimum_size.y = maxf(b.custom_minimum_size.y, 44.0)
 
 	var hover := normal.duplicate()
 	hover.bg_color = bg.lightened(0.06) if bg != Color.WHITE else Color(0.96, 0.97, 0.99)
@@ -229,7 +269,7 @@ func _make_button(text: String, bg: Color, fg: Color = Color.WHITE, font_size: i
 func _make_label(text: String, size: int = 14, color: Color = COL_TEXT, mono: bool = false) -> Label:
 	var l := Label.new()
 	l.text = text
-	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_font_size_override("font_size", _s_font(size))
 	l.add_theme_color_override("font_color", color)
 	if mono and _font_mono:
 		l.add_theme_font_override("font", _font_mono)
@@ -239,8 +279,9 @@ func _make_label(text: String, size: int = 14, color: Color = COL_TEXT, mono: bo
 
 
 func _make_dot(color: Color, size: float = 10.0) -> Panel:
+	var scaled_size := size * (1.25 if is_mobile else 1.0)
 	var p := Panel.new()
-	p.custom_minimum_size = Vector2(size, size)
+	p.custom_minimum_size = Vector2(scaled_size, scaled_size)
 	p.add_theme_stylebox_override("panel", _make_style(color, 999, Color.TRANSPARENT, 0, 0, 0, false))
 	return p
 
@@ -261,7 +302,7 @@ func _build_title_screen() -> void:
 
 	var card := PanelContainer.new()
 	card.custom_minimum_size = Vector2(390, 0)
-	card.add_theme_stylebox_override("panel", _make_style(Color.WHITE, 24, Color(0.92, 0.94, 0.96), 1, 28, 26, true))
+	card.add_theme_stylebox_override("panel", _make_style(Color.WHITE, 24, Color(0.92, 0.94, 0.96), 1, 22 if is_mobile else 28, 20 if is_mobile else 26, true))
 	center.add_child(card)
 
 	var vb := VBoxContainer.new()
@@ -347,56 +388,60 @@ func _build_hud() -> void:
 	_hud_root.visible = false
 	add_child(_hud_root)
 
+	# TOP BAR: Single flex row (Menu/Mode | Turn/Dice/Pips | Music/SFX) + Instruction Banner underneath
+	var top_margin := MarginContainer.new()
+	top_margin.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	top_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top_margin.add_theme_constant_override("margin_left", 14)
+	top_margin.add_theme_constant_override("margin_right", 14)
+	top_margin.add_theme_constant_override("margin_top", 10)
+	_hud_root.add_child(top_margin)
+
+	var tc_wrap := VBoxContainer.new()
+	tc_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tc_wrap.add_theme_constant_override("separation", 6)
+	top_margin.add_child(tc_wrap)
+
+	var top_bar_h := 44.0 if is_mobile else 32.0
+
+	var top_row := HBoxContainer.new()
+	top_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top_row.add_theme_constant_override("separation", 8)
+	tc_wrap.add_child(top_row)
+
 	# TOP LEFT: Separate floating pills (Menu + Lesson/Match)
 	var tl := HBoxContainer.new()
-	tl.position = Vector2(16, 14)
+	tl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	tl.alignment = BoxContainer.ALIGNMENT_BEGIN
 	tl.add_theme_constant_override("separation", 8)
-	_hud_root.add_child(tl)
+	top_row.add_child(tl)
 
-	var menu_btn := _make_button("< Menu", Color.WHITE, COL_NAVY, 10, 999, Color.TRANSPARENT, 0, 11, 5)
+	var menu_btn := _make_button("< Menu", Color.WHITE, COL_NAVY, 10, 999, Color.TRANSPARENT, 0, 12, 0)
+	menu_btn.custom_minimum_size.y = top_bar_h
+	menu_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	menu_btn.pressed.connect(func(): back_to_menu_requested.emit())
 	tl.add_child(menu_btn)
 
 	var mode_pill := PanelContainer.new()
-	mode_pill.add_theme_stylebox_override("panel", _make_style(Color.WHITE, 999, Color.TRANSPARENT, 0, 11, 5, true))
+	mode_pill.custom_minimum_size.y = top_bar_h
+	mode_pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	mode_pill.add_theme_stylebox_override("panel", _make_style(Color.WHITE, 999, Color.TRANSPARENT, 0, _s_pad_h(12), 0, true))
 	_hud_mode_lbl = _make_label("Lesson 1 of 4 · Board & Movement", 10, COL_NAVY)
+	_hud_mode_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hud_mode_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_hud_mode_lbl.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	mode_pill.add_child(_hud_mode_lbl)
 	tl.add_child(mode_pill)
 
-	# TOP RIGHT: Separate Music & SFX pills
-	var tr := HBoxContainer.new()
-	tr.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	tr.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	tr.offset_left = -240
-	tr.offset_right = -16
-	tr.offset_top = 12
-	tr.alignment = BoxContainer.ALIGNMENT_END
-	tr.add_theme_constant_override("separation", 6)
-	_hud_root.add_child(tr)
-
-	_btn_music = _make_button("Music Off", Color.WHITE, COL_MUTED, 10, 999, Color.TRANSPARENT, 0, 10, 5)
-	_btn_music.pressed.connect(func(): toggle_music_mute_requested.emit())
-	tr.add_child(_btn_music)
-
-	_btn_mute = _make_button("SFX On", Color.WHITE, COL_NAVY, 10, 999, Color.TRANSPARENT, 0, 10, 5)
-	_btn_mute.pressed.connect(func(): toggle_mute_requested.emit())
-	tr.add_child(_btn_mute)
-
-	# TOP CENTER: Turn/Dice/Pips pill + teal-bordered instruction card
-	var tc_wrap := VBoxContainer.new()
-	tc_wrap.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	tc_wrap.offset_top = 10
-	tc_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tc_wrap.add_theme_constant_override("separation", 6)
-	_hud_root.add_child(tc_wrap)
-
-	var pill_center := CenterContainer.new()
-	pill_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tc_wrap.add_child(pill_center)
-
+	# TOP CENTER: Turn/Dice/Pips pill
 	var status_pill := PanelContainer.new()
-	status_pill.add_theme_stylebox_override("panel", _make_style(Color.WHITE, 999, Color.TRANSPARENT, 0, 12, 4, true))
-	pill_center.add_child(status_pill)
+	status_pill.custom_minimum_size.y = top_bar_h
+	status_pill.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	status_pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	status_pill.add_theme_stylebox_override("panel", _make_style(Color.WHITE, 999, Color.TRANSPARENT, 0, 14, 0, true))
+	top_row.add_child(status_pill)
 
 	var shb := HBoxContainer.new()
 	shb.add_theme_constant_override("separation", 8)
@@ -412,6 +457,7 @@ func _build_hud() -> void:
 
 	_hud_dice_box = HBoxContainer.new()
 	_hud_dice_box.add_theme_constant_override("separation", 4)
+	_hud_dice_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	shb.add_child(_hud_dice_box)
 
 	# Subtle vertical divider between dice and Spaces to Win
@@ -445,6 +491,27 @@ func _build_hud() -> void:
 	pip_vb.add_child(pip_sub)
 	shb.add_child(pip_vb)
 
+	# TOP RIGHT: Separate Music & SFX pills
+	var tr := HBoxContainer.new()
+	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tr.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	tr.alignment = BoxContainer.ALIGNMENT_END
+	tr.add_theme_constant_override("separation", 8 if is_mobile else 6)
+	top_row.add_child(tr)
+
+	_btn_music = _make_button("Music Off", Color.WHITE, COL_MUTED, 10, 999, Color.TRANSPARENT, 0, 12, 0)
+	_btn_music.custom_minimum_size.y = top_bar_h
+	_btn_music.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_btn_music.pressed.connect(func(): toggle_music_mute_requested.emit())
+	tr.add_child(_btn_music)
+
+	_btn_mute = _make_button("SFX On", Color.WHITE, COL_NAVY, 10, 999, Color.TRANSPARENT, 0, 12, 0)
+	_btn_mute.custom_minimum_size.y = top_bar_h
+	_btn_mute.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_btn_mute.pressed.connect(func(): toggle_mute_requested.emit())
+	tr.add_child(_btn_mute)
+
 	# Instruction Banner Card with teal border, framed thumbnail, and rich BBCode text
 	var banner_center := CenterContainer.new()
 	banner_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -464,7 +531,7 @@ func _build_hud() -> void:
 	_hud_banner_thumb_wrap.add_theme_stylebox_override("panel", _make_style(Color.TRANSPARENT, 6, Color(0.80, 0.93, 0.91), 1, 2, 2, false))
 	_hud_banner_thumb_wrap.visible = false
 	_hud_banner_thumb = TextureRect.new()
-	_hud_banner_thumb.custom_minimum_size = Vector2(40, 27)
+	_hud_banner_thumb.custom_minimum_size = Vector2(54, 36) if is_mobile else Vector2(40, 27)
 	_hud_banner_thumb.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_hud_banner_thumb.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	var mul_mat := CanvasItemMaterial.new()
@@ -478,27 +545,28 @@ func _build_hud() -> void:
 	_hud_banner_lbl.fit_content = true
 	_hud_banner_lbl.scroll_active = false
 	_hud_banner_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_hud_banner_lbl.custom_minimum_size = Vector2(280, 0)
+	_hud_banner_lbl.custom_minimum_size = Vector2(380 if is_mobile else 280, 0)
 	_hud_banner_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_hud_banner_lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	if _font_ui:
 		_hud_banner_lbl.add_theme_font_override("normal_font", _font_ui)
 		_hud_banner_lbl.add_theme_font_override("bold_font", _font_ui_bold if _font_ui_bold else _font_ui)
-	_hud_banner_lbl.add_theme_font_size_override("normal_font_size", 10)
-	_hud_banner_lbl.add_theme_font_size_override("bold_font_size", 10)
+	var banner_font_size := _s_font(10)
+	_hud_banner_lbl.add_theme_font_size_override("normal_font_size", banner_font_size)
+	_hud_banner_lbl.add_theme_font_size_override("bold_font_size", banner_font_size)
 	_hud_banner_lbl.add_theme_color_override("default_color", COL_NAVY)
 	bhb.add_child(_hud_banner_lbl)
 
 	# BOTTOM CENTER: 3 compact floating pill buttons (no bar!)
 	var bot_center := CenterContainer.new()
 	bot_center.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	bot_center.offset_top = -50
+	bot_center.offset_top = -68 if is_mobile else -50
 	bot_center.offset_bottom = -14
 	bot_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hud_root.add_child(bot_center)
 
 	var bot_hb := HBoxContainer.new()
-	bot_hb.add_theme_constant_override("separation", 8)
+	bot_hb.add_theme_constant_override("separation", 12 if is_mobile else 8)
 	bot_center.add_child(bot_hb)
 
 	_btn_roll = _make_button("Roll Dice", COL_CORAL, Color.WHITE, 11, 999, Color.TRANSPARENT, 0, 16, 7)
@@ -538,7 +606,7 @@ func _build_turn_toast() -> void:
 	add_child(_toast_center)
 
 	_toast_panel = PanelContainer.new()
-	_toast_panel.custom_minimum_size = Vector2(310, 0)
+	_toast_panel.custom_minimum_size = Vector2(380 if is_mobile else 310, 0)
 	_toast_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_toast_panel.add_theme_stylebox_override("panel", _make_style(Color.WHITE, 18, COL_BLUE, 2, 26, 16, true))
 	_toast_center.add_child(_toast_panel)
@@ -625,7 +693,7 @@ func _build_modal() -> void:
 
 	var card := PanelContainer.new()
 	card.custom_minimum_size = Vector2(390, 0)
-	card.add_theme_stylebox_override("panel", _make_style(Color.WHITE, 24, Color(0.92, 0.94, 0.96), 1, 28, 24, true))
+	card.add_theme_stylebox_override("panel", _make_style(Color.WHITE, 24, Color(0.92, 0.94, 0.96), 1, 22 if is_mobile else 28, 18 if is_mobile else 24, true))
 	center.add_child(card)
 
 	var vb := VBoxContainer.new()
@@ -660,12 +728,13 @@ func _build_modal() -> void:
 	_modal_body_lbl.fit_content = true
 	_modal_body_lbl.scroll_active = false
 	_modal_body_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_modal_body_lbl.custom_minimum_size = Vector2(330, 0)
+	_modal_body_lbl.custom_minimum_size = Vector2(390 if is_mobile else 330, 0)
 	if _font_ui:
 		_modal_body_lbl.add_theme_font_override("normal_font", _font_ui)
 		_modal_body_lbl.add_theme_font_override("bold_font", _font_ui_bold if _font_ui_bold else _font_ui)
-	_modal_body_lbl.add_theme_font_size_override("normal_font_size", 13)
-	_modal_body_lbl.add_theme_font_size_override("bold_font_size", 13)
+	var modal_body_font_size := _s_font(13)
+	_modal_body_lbl.add_theme_font_size_override("normal_font_size", modal_body_font_size)
+	_modal_body_lbl.add_theme_font_size_override("bold_font_size", modal_body_font_size)
 	_modal_body_lbl.add_theme_color_override("default_color", COL_MUTED)
 	vb.add_child(_modal_body_lbl)
 
@@ -694,8 +763,9 @@ func _rebuild_dice_pills(remaining_dice: Array, rolled_dice: Array = []) -> void
 	for c in _hud_dice_box.get_children():
 		c.queue_free()
 
+	var die_icon_size := 32.0 if is_mobile else 24.0
 	if rolled_dice.is_empty():
-		var dash := DiePipIcon.new(0)
+		var dash := DiePipIcon.new(0, die_icon_size)
 		dash.border_color = COL_BORDER
 		dash.bg_color = Color(0.95, 0.96, 0.98)
 		dash.pip_color = COL_MUTED
@@ -708,7 +778,7 @@ func _rebuild_dice_pills(remaining_dice: Array, rolled_dice: Array = []) -> void
 	for d in rolled_dice:
 		var iv := int(d)
 		var rem_idx := rem_copy.find(iv)
-		var chip := DiePipIcon.new(iv)
+		var chip := DiePipIcon.new(iv, die_icon_size)
 		if rem_idx >= 0:
 			rem_copy.remove_at(rem_idx)
 			if not active_assigned:
@@ -845,7 +915,7 @@ func update_hud(
 	_hud_ai_pip_lbl.text = "AI %d" % a_pip
 
 	_hud_banner_lbl.text = _format_banner_bbcode(banner_text)
-	var target_w := 420 if not thumb_path.is_empty() else 300
+	var target_w := (520 if not thumb_path.is_empty() else 380) if is_mobile else (420 if not thumb_path.is_empty() else 300)
 	_hud_banner_lbl.custom_minimum_size = Vector2(target_w, 0)
 	if thumb_path != _current_banner_thumb_path:
 		_current_banner_thumb_path = thumb_path
